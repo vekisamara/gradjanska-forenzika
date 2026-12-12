@@ -14,7 +14,7 @@ U pregledanim izjavama nije najavljena privatizacija.
 
 Prema Strategiji upravljanja dugom RS 2026–2029, tabela 2, srednjoročni fiskalni okvir predviđa sljedeće iznose (milioni KM): [4]
 
-| Godina | Neto finansiranje | Neto zaduživanje |
+| Godina | Budžetski deficit (iznos) | Neto zaduživanje |
 |---|---:|---:|
 | 2027. | 1.190,3 | 1.157,8 |
 | 2028. | 1.104,3 | 1.062,8 |
@@ -24,6 +24,12 @@ Prema Strategiji upravljanja dugom RS 2026–2029, tabela 2, srednjoročni fiska
 Prema medijskim izvještajima o Dokumentu okvirnog budžeta 2027–2029, planirano bruto zaduživanje iznosi oko 6,4 milijarde KM, uključujući refinansiranje postojećih obaveza. [5] Ovi iznosi predstavljaju projekcije, a ne realizovana zaduženja.
 
 Ministarka finansija Zora Vidović izjavila je 7. decembra da očekuje smanjenje deficita u 2027. za oko 50 miliona KM, na četiri do pet odsto BDP-a. [6] Ostvarenje tog cilja zavisi od izvršenja budžeta i budućih mjera.
+
+Strategija Ministarstva finansija iz septembra 2026. projektuje rast udjela duga obuhvaćenog Strategijom u BDP-u sa 34,4% na kraju 2025. na 46,8% do kraja 2029. godine, rast prosječne ponderisane kamatne stope sa 4,1% na 5,3% i povećanje udjela spoljnog duga sa 66,4% na 75,5%. Istovremeno, Strategija predviđa poboljšanje pojedinih pokazatelja refinansiranja i kamatnog rizika. [4, tabela 10]
+
+Ministarstvo upozorava na ograničenja izloženosti domaćih banaka javnom sektoru i smanjenu dostupnost povoljnih izvora finansiranja. Osnovni scenario pretpostavlja očuvanje kreditnog rejtinga, održavanje i proširenje baze investitora i izostanak zakonskih promjena koje bi stvorile nove dužničke obaveze Republike. [4, poglavlja 2 i 4]
+
+Na kraju 2025. godine Republika je imala 809 miliona KM neaktiviranih garancija, od čega 626,8 miliona KM za direktna zaduženja javnih preduzeća i institucija javnog sektora koja nisu uključena u ukupni dug Republike. Riječ je o potencijalnim, a ne dospjelim obavezama, koje se ne odnose nužno samo na četiri navedena preduzeća. Aktiviranje garancija ili dodatno preuzimanje dugova moglo bi povećati fiskalni pritisak u odnosu na osnovni scenario. [4, Aneks 1]
 
 Planirano neto zaduživanje pokazuje da srednjoročni okvir i dalje računa na dodatno finansiranje. To ne znači da je prodaja javnih preduzeća neizbježna niti da Republika ne može servisirati dospjele obaveze. Međutim, otežano refinansiranje moglo bi povećati pritisak na javnu imovinu.
 
@@ -48,8 +54,7 @@ Na dan 12.12.2026. pregledani izvori ne potvrđuju konkretan plan privatizacije 
 1. [Nezavisne novine, 10.12.2026.](https://www.nezavisne.com/novosti/bih/Igor-Dodik-Budzet-Srpske-nece-vise-biti-nepresusan-izvor-novca-za-javna-preduzeca/996566)
 2. [BN, 10.12.2026. – prenesene izjave mandatara](https://www.rtvbn.com/index.php/4100199/dodik-budzet-vise-ne-moze-finansirati-neodrzivo-poslovanje)
 3. [SRNA, 12.12.2026.](https://www.srna.rs/en/novost/1456336/igor-dodik-plans-to-restructure-public-companies%2C-reduce-budget-payouts) i [prošireni agencijski izvještaj](https://srpskanational.com/republika-srpska/igor-dodik-plans-to-restructure-public-companies-reduce-budget-payouts/15082)
-4. [Ministarstvo finansija RS – Strategija upravljanja dugom 2026–2029, tabela 2](https://vladars.rs/eng/vlada/ministries/MoF/dm/PublishingImages/Pages/default/Republic%20of%20Srpska%20debt%20management%20strategy%202026-2029.pdf#page=7)
+4. [Ministarstvo finansija RS – Strategija upravljanja dugom 2026–2029, septembar 2026, tabele 2 i 10, poglavlja 2 i 4, Aneks 1](https://vladars.rs/eng/vlada/ministries/MoF/dm/PublishingImages/Pages/default/Republic%20of%20Srpska%20debt%20management%20strategy%202026-2029.pdf)
 5. [Politički.ba, 25.08.2026. – preneseni podaci Dokumenta okvirnog budžeta](https://politicki.ba/vijesti/vlada-rs-planira-da-se-u-naredne-tri-godine-zaduzi-64-milijarde-km/107591)
 6. [Tanjug, 07.12.2026. – izjava Zore Vidović](https://www.tanjug.rs/ekonomija/region/304354/zora-vidovic-prihodi-republike-srpske-rastu-od-januara-vece-penzije-boracka-i-socijalna-davanja/vest)
 
-**Ograničenja:** Fiskalna tabela provjerena je prema javno indeksiranom prikazu primarnog dokumenta; direktno otvaranje cijelog PDF-a nije uspjelo. Bruto zaduživanje provjereno je prema sekundarnom izvještaju, a izjave mandatara prema agencijskim i medijskim prenosima, ne prema kompletnom izvornom snimku. Nisu pregledani svi kreditni ugovori niti procjene tržišne vrijednosti preduzeća.

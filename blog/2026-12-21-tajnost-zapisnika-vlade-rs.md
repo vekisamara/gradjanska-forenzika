@@ -41,4 +41,4 @@ Povjerljivost rasprave može biti opravdana. Međutim, javnost ima legitiman int
 
 **Najveći rizik nije tajnost pojedinih opravdano zaštićenih podataka, nego gubitak mogućnosti da građani provjere odluke koje će finansirati godinama nakon što su donesene.**
 
-[Pročitajte proširenu analizu Građanske forenzike: pravni okvir, fiskalni rizici, odnosi sa Srbijom, hronologija, alternativna objašnjenja i dokumenti za provjeru.](https://github.com/vekisamara/gradjanska-forenzika/blob/main/analize/2026-12-21-tajnost-zapisnika-vlade-rs.md)
+[Pročitajte proširenu analizu Građanske forenzike: pravni okvir, fiskalni rizici, odnosi sa Srbijom, hronologija, alternativna objašnjenja i dokumenti za provjeru.](https://analize.gradjanskaforenzika.org/tajnost-zapisnika-vlade-rs-prosirena-analiza/)

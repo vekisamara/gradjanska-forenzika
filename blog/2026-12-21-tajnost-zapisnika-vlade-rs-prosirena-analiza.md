@@ -15,11 +15,11 @@ tags:
 
 **Građanska forenzika | 21.12.2026. | Proširena analiza institucionalne transparentnosti**
 
-[Povratak na sažeti članak](https://analize.gradjanskaforenzika.org/tajnost-zapisnika-vlade-rs/)
+[Povratak na sažeti članak](https://analize.gradjanskaforenzika.org/wp/tajnost-zapisnika-vlade-rs/)
 
 ## 1. Predmet i ključni nalaz
 
-Predmet ove analize je novi Poslovnik o radu Vlade Republike Srpske, usvojen na konstitutivnoj sjednici 17. decembra 2026. godine, i njegov značaj u kontekstu predstojećih finansijskih, vlasničkih i institucionalnih odluka. Analiza nastavlja istraživanje [restrukturiranja četiri javna preduzeća od 12.12.2026.](https://analize.gradjanskaforenzika.org/restrukturiranje-javnih-preduzeca-rs/).
+Predmet ove analize je novi Poslovnik o radu Vlade Republike Srpske, usvojen na konstitutivnoj sjednici 17. decembra 2026. godine, i njegov značaj u kontekstu predstojećih finansijskih, vlasničkih i institucionalnih odluka. Analiza nastavlja istraživanje [restrukturiranja četiri javna preduzeća od 12.12.2026.](https://analize.gradjanskaforenzika.org/wp/restrukturiranje-javnih-preduzeca-rs/).
 
 Ključni nalaz nije da je dokazana zloupotreba tajnosti, već da prema dostupnim informacijama o izmjenama Poslovnika postoje razlozi za pojačan nadzor nad postupkom donošenja odluka. Istovremeno nastupaju budžetske reforme, najave sanacije velikih javnih sistema i promjena političkih okolnosti u Srbiji.
 

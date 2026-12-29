@@ -1,5 +1,7 @@
 import hashlib
 import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 import datetime as dt
@@ -7,6 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from src.cfi_aqm import atomic_bytes, classify_local_time, collect, daily, parse_payload, retry_after_seconds, status, verify
+from deploy.verify_migration import compare_migrations
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "synthetic-blaq.json"
 
@@ -132,6 +135,26 @@ class CollectorTests(unittest.TestCase):
         self.assertIn(expected,service); self.assertIn(expected,daily)
         self.assertIn("~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor",guide)
         self.assertIn("~/.local/lib/cfi-aqm/.venv/bin/python",guide)
+    def test_migration_verifier_accepts_preserved_data_with_new_rows(self):
+        source=self.root/"source"; target=self.root/"target"
+        source.mkdir(); collect(source,source/"aqm.sqlite3",opener=Mock(return_value=Response(self.body)))
+        target.mkdir(); shutil.copy2(source/"aqm.sqlite3",target/"aqm.sqlite3"); shutil.copytree(source/"raw",target/"raw")
+        collect(target,target/"aqm.sqlite3",opener=Mock(return_value=Response(self.body)))
+        result=compare_migrations(source,target)
+        self.assertTrue(result["ok"]); self.assertEqual(result["raw"]["source_blobs_preserved"],1)
+        self.assertEqual(result["tables"]["acquisition"]["target_rows"],2)
+    def test_migration_verifier_detects_missing_database_rows_and_raw_blobs(self):
+        source=self.root/"source"; target=self.root/"target"
+        source.mkdir(); collect(source,source/"aqm.sqlite3",opener=Mock(return_value=Response(self.body)))
+        target.mkdir(); shutil.copy2(source/"aqm.sqlite3",target/"aqm.sqlite3"); shutil.copytree(source/"raw",target/"raw")
+        c=__import__("sqlite3").connect(target/"aqm.sqlite3"); c.execute("DELETE FROM acquisition"); c.commit(); c.close()
+        next((target/"raw").rglob("*.json")).unlink()
+        result=compare_migrations(source,target)
+        self.assertFalse(result["ok"]); self.assertGreater(result["tables"]["acquisition"]["missing_or_changed"],0)
+        self.assertEqual(result["raw"]["missing_or_changed"],1)
+    def test_sessionless_verifier_script_has_valid_bash_syntax(self):
+        script=Path(__file__).parents[1]/"deploy"/"verify_sessionless.sh"
+        subprocess.run(["bash","-n",str(script)],check=True)
     def test_dst_ambiguous_and_nonexistent_times_do_not_get_fake_utc(self):
         self.assertEqual(classify_local_time("25-10-2026 02:30:00")["status"],"ambiguous_local_time")
         self.assertEqual(classify_local_time("29-03-2026 02:30:00")["status"],"nonexistent_local_time")

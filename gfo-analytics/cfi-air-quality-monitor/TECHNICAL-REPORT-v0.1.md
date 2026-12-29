@@ -14,7 +14,7 @@ Date: 2026-12-29. This public report omits host identifiers, account names, addr
 
 ## Test results
 
-`python3 -m unittest discover -s tests -v`: **18 passed**. Coverage includes synthetic schema/period cases, NULL and zero, unchanged and corrected samples, malformed JSON/HTTP 429, `Retry-After` seconds and date forms, short/failed atomic writes, full archive verification, low disk, stale timestamps, daily manifest and station coverage, DST ambiguity, and deployment path consistency. Tests make no live network requests.
+`python3 -m unittest discover -s tests -v`: **21 passed**. Coverage includes synthetic schema/period cases, NULL and zero, unchanged and corrected samples, malformed JSON/HTTP 429, `Retry-After` seconds and date forms, short/failed atomic writes, full archive verification, low disk, stale timestamps, daily manifest and station coverage, DST ambiguity, deployment path consistency, migration database/RAW preservation checks, and sessionless-check script syntax. Tests make no live network requests.
 
 ## Acceptance status
 
@@ -25,8 +25,8 @@ Date: 2026-12-29. This public report omits host identifiers, account names, addr
 | A03 | PASS | Durable atomic RAW writes, acquisition metadata, daily manifest and whole-archive verifier implemented and covered by tests. Existing runtime archive verified before hardening. |
 | A04 | PASS | Sixteen synthetic unit tests pass; the suite does not use the public network. |
 | A05 | PASS | Repeated payloads retain separate acquisition links; changed payloads create preserved revisions. |
-| A06 | PARTIAL | The dedicated service account exists and `Linger=yes` is confirmed. Collector/data migration to that account and the no-login-session timer test remain pending administrator file access; the current timers remain active under the prior user account. |
-| A07 | PARTIAL | At 21:00 UTC, 13 total actual acquisitions had succeeded, including eight since hardening and repeated timer-triggered cycles. Each valid cycle returned three stations and nine period records. Current source timestamps remained 21:05–21:06 local and were correctly flagged stale. |
+| A06 | PARTIAL | Administrator reports migration to the dedicated account completed, `Linger=yes`, and both timers active. A fresh timer-triggered acquisition with no interactive service-account login session is not independently verified yet. |
+| A07 | PARTIAL | At 21:00 UTC, the prior account had recorded 13 successes. Administrator reports 17 successful acquisitions after migration. The no-session cycle evidence is still pending. The source's current timestamps were stale during the last read and correctly flagged. |
 | A08 | PASS | CLI/journal warnings cover low disk, stale acquisition/source data and failures/rate limits; daily manifest, coverage and whole-archive hash checks are implemented. No external notification channel is configured. |
 | A09 | PASS | No public port, firewall, network, power, Academy, Tutor, or unrelated system service change. |
 | A10 | PASS | Sanitized code/tests/docs remain on `dev/cfi-aqm-001`, PR #19 is open and updated by this work. |
@@ -39,4 +39,4 @@ Before deployment of this hardening release, a private timestamped SQLite backup
 
 ## Administrator migration and sessionless verification
 
-The approved dedicated account exists and lingering is enabled. The current execution identity cannot read or write that account's private home and has no noninteractive sudo access, so the collector has not yet been migrated. The sanitized migration procedure is in `DEPLOYMENT-v0.1.md`; it copies the existing data, leaves the source intact, and does not grant sudo rights to the service account. Once the administrator runs it, compare the copied DB counts and archive hashes, then wait at least five minutes with no service-account login session and verify a new acquisition and the timer's last trigger. This sessionless check is still pending.
+The administrator reports that the dedicated account was provisioned, `Linger=yes` is set, 17 acquisitions succeeded, and 13/13 RAW blobs verified. This execution identity cannot access the protected service-account home or user bus and has no noninteractive sudo access. `deploy/verify_migration.py` performs a read-only old/new SQLite row-preservation and RAW SHA-256 subset comparison. `deploy/verify_sessionless.sh` checks that the timer advances and a successful acquisition completes during a six-minute period with no interactive service-account login session. Both helpers are covered by automated tests, but neither has yet been run against the production paths. No sudo rights were granted to the service account.

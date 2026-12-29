@@ -49,26 +49,11 @@ sudo install -d -o "$ACCOUNT" -g "$ACCOUNT" -m 0700 "$TARGET_HOME/.local/lib" "$
 sudo -u "$ACCOUNT" env HOME="$TARGET_HOME" git clone --branch dev/cfi-aqm-001 --single-branch https://github.com/vekisamara/gradjanska-forenzika.git "$TARGET_HOME/.local/lib/cfi-aqm"
 sudo -u "$ACCOUNT" env HOME="$TARGET_HOME" python3 -m venv "$TARGET_HOME/.local/lib/cfi-aqm/.venv"
 sudo rsync -a --checksum --chown="$ACCOUNT:$ACCOUNT" "$OLD_HOME/.local/share/cfi-aqm/" "$TARGET_HOME/.local/share/cfi-aqm/"
-sudo python3 - "$OLD_HOME/.local/share/cfi-aqm" "$TARGET_HOME/.local/share/cfi-aqm" <<'PY'
-import hashlib, sqlite3, sys
-from pathlib import Path
-old, new = map(Path, sys.argv[1:])
-tables = ("acquisition", "sample_revision", "observation", "sample_acquisition", "event", "source_control")
-def counts(path):
-    c=sqlite3.connect(path/"aqm.sqlite3")
-    result={t:c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
-    c.close(); return result
-def hashes(root):
-    return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in (root/"raw").rglob("*.json")}
-old_counts, new_counts = counts(old), counts(new)
-old_hashes, new_hashes = hashes(old), hashes(new)
-print({"database_counts_match":old_counts==new_counts,"raw_hashes_match":old_hashes==new_hashes,"tables":new_counts,"raw_blobs":len(new_hashes)})
-if old_counts!=new_counts or old_hashes!=new_hashes: raise SystemExit("migration copy verification failed")
-PY
 sudo install -o "$ACCOUNT" -g "$ACCOUNT" -m 0644 "$TARGET_HOME/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/deploy/cfi-aqm-collect.service" "$TARGET_HOME/.config/systemd/user/"
 sudo install -o "$ACCOUNT" -g "$ACCOUNT" -m 0644 "$TARGET_HOME/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/deploy/cfi-aqm-collect.timer" "$TARGET_HOME/.config/systemd/user/"
 sudo install -o "$ACCOUNT" -g "$ACCOUNT" -m 0644 "$TARGET_HOME/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/deploy/cfi-aqm-daily.service" "$TARGET_HOME/.config/systemd/user/"
 sudo install -o "$ACCOUNT" -g "$ACCOUNT" -m 0644 "$TARGET_HOME/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/deploy/cfi-aqm-daily.timer" "$TARGET_HOME/.config/systemd/user/"
+sudo python3 "$TARGET_HOME/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/deploy/verify_migration.py" --source "$OLD_HOME/.local/share/cfi-aqm" --target "$TARGET_HOME/.local/share/cfi-aqm"
 sudo -u "$ACCOUNT" env HOME="$TARGET_HOME" XDG_RUNTIME_DIR="/run/user/$ACCOUNT_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$ACCOUNT_UID/bus" systemctl --user daemon-reload
 sudo -u "$ACCOUNT" env HOME="$TARGET_HOME" XDG_RUNTIME_DIR="/run/user/$ACCOUNT_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$ACCOUNT_UID/bus" "$TARGET_HOME/.local/lib/cfi-aqm/.venv/bin/python" "$TARGET_HOME/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py" --data "$TARGET_HOME/.local/share/cfi-aqm" verify
 sudo -u "$ACCOUNT" env HOME="$TARGET_HOME" XDG_RUNTIME_DIR="/run/user/$ACCOUNT_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$ACCOUNT_UID/bus" systemctl --user enable --now cfi-aqm-collect.timer cfi-aqm-daily.timer
@@ -78,6 +63,14 @@ sudo -u "$ACCOUNT" env HOME="$TARGET_HOME" XDG_RUNTIME_DIR="/run/user/$ACCOUNT_U
 Keep the old data directory and the pre-migration backup until the copied database counts and complete RAW verifier match. To roll back, stop only the new account's two timers and re-enable the old account's two timers; do not delete either data tree.
 
 To test lingering without a login session, let the administrator command session exit, wait at least 5 minutes, check that `loginctl list-sessions` shows no session for the service account, then query that account's `LastTriggerUSec` and collector status using its user bus. A new successful acquisition timestamp after the no-session interval proves the timer fired while no service-account login session existed.
+
+After migration, the administrator can run the automated six-minute proof (it ignores the persistent `manager` session and fails if it sees an interactive login):
+
+```sh
+sudo bash "$(getent passwd cfi-aqm | cut -d: -f6)/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/deploy/verify_sessionless.sh" cfi-aqm
+```
+
+The script requires the timer's last trigger to advance and a successful acquisition to complete after the observation interval begins. It only reads status and does not change timer settings.
 
 ## Status, integrity and coverage
 

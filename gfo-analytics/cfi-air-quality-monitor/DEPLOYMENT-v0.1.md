@@ -77,7 +77,7 @@ Status warns when free disk is below 1 GiB or 5%, latest successful acquisition 
 
 RAW writes use a same-directory temporary file, complete-write loop, file `fsync`, atomic no-overwrite publication, and directory `fsync`. Failed writes clean their temporary file; a final content-addressed filename never denotes a partially written response. `verify` checks every JSON blob in the full RAW tree, the hash encoded in its path, all database references, and missing, modified, or unreferenced files.
 
-The daily timer writes `manifests/YYYY-MM-DD.json`, containing every acquisition attempt for that UTC day and a SHA-256 inventory of the complete RAW archive. It also writes `reports/coverage_YYYY-MM-DD.json` with per-station/per-period revision counts, distinct source timestamps, first/last raw source timestamps, and acquisition-link counts. Daily service runs the manifest, archive verifier, and status commands; results go to the user journal.
+The daily timer runs at 00:15 UTC and writes a manifest for the previous, closed UTC day. `manifests/YYYY-MM-DD.json` contains every acquisition attempt for that UTC day and a SHA-256 inventory of the complete RAW archive. The corresponding `reports/coverage_YYYY-MM-DD.json` contains per-station/per-period revisions and acquisition links observed that day, distinct source timestamps, and first/last raw source timestamps. A manually generated current-day report is marked `in_progress`; the next daily run finalizes it. Daily service runs the manifest, archive verifier, and status commands; results go to the user journal.
 
 ## Data and source limitations
 

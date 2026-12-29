@@ -265,27 +265,32 @@ def export_csv(db: Path, out: Path):
         w=csv.writer(f); w.writerow(["station_id","period","source_time_raw","field","raw_value","numeric_value","unit","payload_digest"]); w.writerows(rows)
     return len(rows)
 
-def coverage(db: Path):
+def coverage(db: Path, day: str|None=None):
     c=connect(db)
     stations={sid:{"periods":{}} for sid in STATIONS.values()}
-    rows=c.execute("SELECT r.station_id,r.period,COUNT(DISTINCT r.sample_id),COUNT(DISTINCT r.source_time_raw),MIN(r.source_time_raw),MAX(r.source_time_raw),COUNT(sa.acquisition_id) FROM sample_revision r LEFT JOIN sample_acquisition sa USING(sample_id) GROUP BY r.station_id,r.period ORDER BY r.station_id,r.period").fetchall()
+    if day:
+        start=f"{day}T00:00:00"; end=(dt.date.fromisoformat(day)+dt.timedelta(days=1)).isoformat()+"T00:00:00"
+        rows=c.execute("SELECT r.station_id,r.period,COUNT(DISTINCT r.sample_id),COUNT(DISTINCT r.source_time_raw),MIN(r.source_time_raw),MAX(r.source_time_raw),COUNT(DISTINCT sa.acquisition_id) FROM sample_revision r JOIN sample_acquisition sa USING(sample_id) JOIN acquisition a USING(acquisition_id) WHERE a.completed_at_utc>=? AND a.completed_at_utc<? GROUP BY r.station_id,r.period ORDER BY r.station_id,r.period",(start,end)).fetchall()
+    else:
+        rows=c.execute("SELECT r.station_id,r.period,COUNT(DISTINCT r.sample_id),COUNT(DISTINCT r.source_time_raw),MIN(r.source_time_raw),MAX(r.source_time_raw),COUNT(DISTINCT sa.acquisition_id) FROM sample_revision r LEFT JOIN sample_acquisition sa USING(sample_id) GROUP BY r.station_id,r.period ORDER BY r.station_id,r.period").fetchall()
     c.close()
     for sid,period,samples,timestamps,first,last,links in rows:
         stations.setdefault(sid,{"periods":{}})["periods"][period]={"normalized_revisions":samples,"distinct_source_timestamps":timestamps,"first_source_time_raw":first,"last_source_time_raw":last,"acquisition_links":links}
-    return {"generated_at_utc":utcnow(),"source_id":SOURCE_ID,"stations":stations}
+    return {"generated_at_utc":utcnow(),"source_id":SOURCE_ID,"utc_date":day,"stations":stations}
 
 def daily(data: Path, db: Path, day: str|None=None):
-    day=day or dt.datetime.now(dt.timezone.utc).date().isoformat()
+    today=dt.datetime.now(dt.timezone.utc).date()
+    day=day or (today-dt.timedelta(days=1)).isoformat()
     try: dt.date.fromisoformat(day)
     except ValueError as e: raise ValueError("date must use YYYY-MM-DD") from e
-    cov=coverage(db); coverage_path=data/"reports"/f"coverage_{day}.json"; coverage_hash=write_json_atomic(coverage_path,cov)
+    cov=coverage(db,day); coverage_path=data/"reports"/f"coverage_{day}.json"; coverage_hash=write_json_atomic(coverage_path,cov)
     c=connect(db); start=f"{day}T00:00:00"; end=(dt.date.fromisoformat(day)+dt.timedelta(days=1)).isoformat()+"T00:00:00"
     acquisitions=[dict(zip(("acquisition_id","requested_at_utc","completed_at_utc","http_status","validation_status","byte_count","sha256","raw_path","error"),row)) for row in c.execute("SELECT acquisition_id,requested_at_utc,completed_at_utc,http_status,validation_status,byte_count,sha256,raw_path,error FROM acquisition WHERE completed_at_utc>=? AND completed_at_utc<? ORDER BY completed_at_utc",(start,end)).fetchall()]
     c.close(); inventory=[]; root=data/"raw"
     if root.exists():
         for p in sorted(root.rglob("*.json")):
             if p.is_file() and not p.is_symlink(): inventory.append({"path":str(p.relative_to(data)),"size_bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()})
-    manifest={"schema_version":"1","utc_date":day,"generated_at_utc":utcnow(),"source_id":SOURCE_ID,"acquisitions":acquisitions,"raw_archive":{"blob_count":len(inventory),"blobs":inventory},"coverage_path":str(coverage_path.relative_to(data)),"coverage_sha256":coverage_hash}
+    manifest={"schema_version":"1","utc_date":day,"day_status":"complete" if dt.date.fromisoformat(day)<today else "in_progress","generated_at_utc":utcnow(),"source_id":SOURCE_ID,"acquisitions":acquisitions,"raw_archive":{"blob_count":len(inventory),"blobs":inventory},"coverage_path":str(coverage_path.relative_to(data)),"coverage_sha256":coverage_hash}
     path=data/"manifests"/f"{day}.json"; manifest_hash=write_json_atomic(path,manifest)
     return {"manifest_path":str(path),"manifest_sha256":manifest_hash,"coverage_path":str(coverage_path),"coverage_sha256":coverage_hash,"acquisitions_today":len(acquisitions),"raw_blobs":len(inventory)}
 

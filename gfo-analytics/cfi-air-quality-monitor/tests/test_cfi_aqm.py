@@ -2,6 +2,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+import datetime as dt
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -104,15 +105,20 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result["validation"],"storage_error"); opener.assert_not_called()
     def test_daily_manifest_and_station_coverage(self):
         collect(self.root,self.root/"db.sqlite",opener=Mock(return_value=Response(self.body)))
-        result=daily(self.root,self.root/"db.sqlite","2026-12-29")
-        manifest=json.loads((self.root/"manifests"/"2026-12-29.json").read_text())
-        report=json.loads((self.root/"reports"/"coverage_2026-12-29.json").read_text())
+        today=dt.datetime.now(dt.timezone.utc).date(); day=today.isoformat()
+        result=daily(self.root,self.root/"db.sqlite",day)
+        manifest=json.loads((self.root/"manifests"/f"{day}.json").read_text())
+        report=json.loads((self.root/"reports"/f"coverage_{day}.json").read_text())
         self.assertEqual(result["acquisitions_today"],1)
+        self.assertEqual(manifest["day_status"],"in_progress"); self.assertEqual(report["utc_date"],day)
         self.assertEqual(manifest["raw_archive"]["blob_count"],1)
-        self.assertEqual(result["manifest_sha256"],hashlib.sha256((self.root/"manifests"/"2026-12-29.json").read_bytes()).hexdigest())
-        self.assertEqual(result["coverage_sha256"],hashlib.sha256((self.root/"reports"/"coverage_2026-12-29.json").read_bytes()).hexdigest())
+        self.assertEqual(result["manifest_sha256"],hashlib.sha256((self.root/"manifests"/f"{day}.json").read_bytes()).hexdigest())
+        self.assertEqual(result["coverage_sha256"],hashlib.sha256((self.root/"reports"/f"coverage_{day}.json").read_bytes()).hexdigest())
         self.assertEqual(set(report["stations"]),{"bl-borik","bl-centar","bl-paprikovac"})
         self.assertEqual(report["stations"]["bl-borik"]["periods"]["current"]["normalized_revisions"],1)
+        daily(self.root,self.root/"db.sqlite")
+        prior=(today-dt.timedelta(days=1)).isoformat()
+        self.assertEqual(json.loads((self.root/"manifests"/f"{prior}.json").read_text())["day_status"],"complete")
     def test_retry_after_http_date_is_interpreted_in_utc(self):
         import datetime as dt
         now=dt.datetime(2026,12,29,20,0,tzinfo=dt.timezone.utc)

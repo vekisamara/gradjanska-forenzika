@@ -2,7 +2,10 @@
 set -euo pipefail
 
 # Run as administrator on the target host. Never stops or changes collector units.
-PROJECT_DIR="${1:?usage: sudo bash grafana-admin-install.sh /path/to/cfi-air-quality-monitor}"
+PROJECT_DIR="${1:?usage: sudo bash grafana-admin-install.sh /path/to/cfi-air-quality-monitor [LOOPBACK|LAN] [local-ipv4]}"
+PROFILE="${2:-LOOPBACK}"
+REQUESTED_ADDRESS="${3:-}"
+PROFILE_HELPER="$PROJECT_DIR/deploy/grafana_bind_profile.py"
 SERVICE_USER=cfi-aqm
 SERVICE_UID="$(id -u "$SERVICE_USER")"
 RUNTIME_DIR="/run/user/$SERVICE_UID"
@@ -22,8 +25,14 @@ STATE_DIR=/var/lib/cfi-aqm-grafana-p1
 test -f "$PROJECT_DIR/deploy/sync_analytics.py"
 test -f "$PROJECT_DIR/deploy/snapshot_source.py"
 test -f "$PROJECT_DIR/deploy/preflight_readonly.py"
+test -f "$PROFILE_HELPER"
 test -f "$PROJECT_DIR/grafana/provisioning/datasources/cfi-aqm.yaml"
 test -S "$BUS_SOCKET" || { echo "Missing user manager bus at $BUS_SOCKET; stop without changing collector state." >&2; exit 1; }
+if [[ -n "$REQUESTED_ADDRESS" ]]; then
+    BIND_ADDRESS="$(python3 "$PROFILE_HELPER" "$PROFILE" "$REQUESTED_ADDRESS")"
+else
+    BIND_ADDRESS="$(python3 "$PROFILE_HELPER" "$PROFILE")"
+fi
 
 run_cfi_systemctl() {
     sudo -u "$SERVICE_USER" env "XDG_RUNTIME_DIR=$RUNTIME_DIR" \
@@ -34,32 +43,32 @@ grafana_listener_addresses() {
     ss -H -ltnp | awk '/grafana/ {print $4}' | sort -u
 }
 
-assert_grafana_loopback_only() {
+assert_grafana_profile_only() {
     local attempt addresses address found_http
     for attempt in {1..20}; do
         addresses="$(grafana_listener_addresses)"
         if [[ -n "$addresses" ]]; then
             found_http=false
             while IFS= read -r address; do
-                [[ "$address" == 127.0.0.1:* ]] || {
-                    echo "Grafana listener is not loopback-only: $address" >&2
+                [[ "$address" == "$BIND_ADDRESS":* ]] || {
+                    echo "Grafana listener does not match requested $PROFILE address $BIND_ADDRESS: $address" >&2
                     return 1
                 }
-                [[ "$address" == 127.0.0.1:3000 ]] && found_http=true
+                [[ "$address" == "$BIND_ADDRESS":3000 ]] && found_http=true
             done <<< "$addresses"
             [[ "$found_http" == true ]] && return 0
         fi
         sleep 1
     done
-    echo 'Could not verify a Grafana listener on 127.0.0.1:3000.' >&2
+    echo "Could not verify a Grafana listener on $BIND_ADDRESS:3000." >&2
     return 1
 }
 
 # Refuse to operate on any already exposed Grafana process; do not change it.
 existing_grafana_listeners="$(grafana_listener_addresses)"
 if [[ -n "$existing_grafana_listeners" ]]; then
-    assert_grafana_loopback_only || {
-        echo 'Existing Grafana listener is not verified loopback-only; no installer changes made.' >&2
+    assert_grafana_profile_only || {
+        echo 'Existing Grafana listener does not match requested profile; no installer changes made.' >&2
         exit 1
     }
 elif systemctl is-active --quiet grafana-server; then
@@ -96,9 +105,9 @@ fi
 
 # The package post-install can start Grafana. Install this override before APT.
 install -d -o root -g root -m 0755 /etc/systemd/system/grafana-server.service.d
-cat > /etc/systemd/system/grafana-server.service.d/10-cfi-aqm-loopback.conf <<'EOF'
+cat > /etc/systemd/system/grafana-server.service.d/10-cfi-aqm-loopback.conf <<EOF
 [Service]
-Environment="GF_SERVER_HTTP_ADDR=127.0.0.1"
+Environment="GF_SERVER_HTTP_ADDR=$BIND_ADDRESS"
 EOF
 chmod 0644 /etc/systemd/system/grafana-server.service.d/10-cfi-aqm-loopback.conf
 systemctl daemon-reload
@@ -125,7 +134,7 @@ if ! dpkg-query -W -f='${Status}' grafana 2>/dev/null | grep -q 'install ok inst
 fi
 apt-get install -y grafana
 systemctl restart grafana-server
-assert_grafana_loopback_only || {
+assert_grafana_profile_only || {
     systemctl stop grafana-server || true
     exit 1
 }
@@ -158,12 +167,14 @@ install -D -o root -g root -m 0644 "$PROJECT_DIR/deploy/cfi-aqm-analytics-sync.t
 install -D -o root -g root -m 0644 "$PROJECT_DIR/deploy/cfi-aqm-snapshot.service" /etc/systemd/user/cfi-aqm-snapshot.service
 install -D -o root -g root -m 0644 "$PROJECT_DIR/deploy/cfi-aqm-analytics-pipeline.service" /etc/systemd/user/cfi-aqm-analytics-pipeline.service
 
-python3 <<'PY'
+BIND_ADDRESS="$BIND_ADDRESS" python3 <<'PY'
+import os
 from pathlib import Path
 p = Path('/etc/grafana/grafana.ini')
 lines = p.read_text().splitlines()
 settings = {
-    'server': {'http_addr': '127.0.0.1'},
+    'server': {'http_addr': os.environ['BIND_ADDRESS']},
+    'plugins': {'preinstall_disabled': 'true'},
     'auth.anonymous': {'enabled': 'false'},
     'plugin.frser-sqlite-datasource': {
         'unsafe_allow_attach_limit_above_zero': 'false',
@@ -198,10 +209,10 @@ run_cfi_systemctl restart cfi-aqm-analytics-sync.timer
 run_cfi_systemctl start cfi-aqm-analytics-pipeline.service
 systemctl enable --now grafana-server
 systemctl restart grafana-server
-assert_grafana_loopback_only || {
+assert_grafana_profile_only || {
     systemctl stop grafana-server || true
     exit 1
 }
 
-echo "Installed pinned $PLUGIN_ID $PLUGIN_VERSION. Grafana listener verified at 127.0.0.1:3000."
+echo "Installed pinned $PLUGIN_ID $PLUGIN_VERSION. Grafana listener verified at $BIND_ADDRESS:3000 ($PROFILE)."
 echo 'Immediately change the initial Grafana admin password after first login.'

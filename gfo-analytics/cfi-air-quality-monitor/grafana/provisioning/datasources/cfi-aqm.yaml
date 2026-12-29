@@ -7,4 +7,4 @@ datasources:
     isDefault: true
     editable: false
     jsonData:
-      path: /var/lib/cfi-aqm-analytics/analytics.sqlite3?_pragma=query_only(1)
+      path: file:/var/lib/cfi-aqm-analytics/analytics.sqlite3?mode=ro&_pragma=query_only(1)

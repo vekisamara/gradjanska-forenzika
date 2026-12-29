@@ -1,4 +1,5 @@
 import importlib.util
+import glob
 import json
 import os
 import stat
@@ -24,9 +25,131 @@ SNAPSHOT_SCRIPT = SCRIPT.with_name("snapshot_source.py")
 snapshot_spec = importlib.util.spec_from_file_location("snapshot_source", SNAPSHOT_SCRIPT)
 snapshotmod = importlib.util.module_from_spec(snapshot_spec)
 snapshot_spec.loader.exec_module(snapshotmod)
+PROFILE_SCRIPT = SCRIPT.with_name("grafana_bind_profile.py")
+profile_spec = importlib.util.spec_from_file_location("grafana_bind_profile", PROFILE_SCRIPT)
+bind_profile = importlib.util.module_from_spec(profile_spec)
+profile_spec.loader.exec_module(bind_profile)
+RECOVERY_SCRIPT = SCRIPT.with_name("grafana_config_recovery.py")
+recovery_spec = importlib.util.spec_from_file_location("grafana_config_recovery", RECOVERY_SCRIPT)
+config_recovery = importlib.util.module_from_spec(recovery_spec)
+recovery_spec.loader.exec_module(config_recovery)
 
 
 class AnalyticsSyncTests(unittest.TestCase):
+    def test_nine_dashboard_queries_use_native_sqlite_model_and_execute(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / "source.sqlite3"; target = root / "analytics.sqlite3"
+            c = sqlite3.connect(source)
+            c.executescript("""
+            CREATE TABLE acquisition(acquisition_id TEXT,source_id TEXT,requested_at_utc TEXT,completed_at_utc TEXT,http_status INTEGER,content_type TEXT,byte_count INTEGER,sha256 TEXT,raw_path TEXT,collector_version TEXT,validation_status TEXT,error TEXT);
+            CREATE TABLE sample_revision(sample_id INTEGER,station_id TEXT,period TEXT,source_time_raw TEXT,payload_digest TEXT,parser_version TEXT,first_seen_utc TEXT);
+            CREATE TABLE observation(sample_id INTEGER,field TEXT,raw_value TEXT,numeric_value REAL,unit TEXT);
+            CREATE TABLE sample_acquisition(sample_id INTEGER,acquisition_id TEXT);
+            """)
+            stations = ('bl-borik', 'bl-centar', 'bl-paprikovac')
+            for number, station in enumerate(stations, 1):
+                acquisition_id = f'a{number}'
+                c.execute("INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (acquisition_id, station, '2026-12-30T10:00:00Z', '2026-12-30T10:00:05Z', 200, 'application/json', 20, f'h{number}', 'private/raw.json', 'test', 'valid', None))
+                c.execute("INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)", (number, station, 'current', '30-12-2026 11:00:00', f'd{number}', 'test', '2026-12-30T10:00:05Z'))
+                c.execute("INSERT INTO sample_acquisition VALUES(?,?)", (number, acquisition_id))
+                for field, value, unit in (('PM2.5', 10.0 + number, 'µg/m³'), ('PM10', 20.0 + number, 'µg/m³'), ('NO2', 3.0, None)):
+                    c.execute("INSERT INTO observation VALUES(?,?,?,?,?)", (number, field, str(value), value, unit))
+            c.commit(); c.close()
+            syncmod.sync(source, target, root)
+            conn = sqlite3.connect(target)
+            dashboards = sorted((SCRIPT.parents[1] / 'grafana' / 'dashboards').glob('*.json'))
+            query_count = 0
+            for dashboard_path in dashboards:
+                dashboard = json.loads(dashboard_path.read_text())
+                for panel in dashboard['panels']:
+                    for query in panel.get('targets', []):
+                        query_count += 1
+                        self.assertNotIn('rawSql', query)
+                        self.assertIn(query['queryType'], ('table', 'time series'))
+                        self.assertEqual(query['rawQueryText'], query['queryText'])
+                        self.assertEqual(query['datasource'], {'type': 'frser-sqlite-datasource', 'uid': 'cfi-aqm-sqlite'})
+                        sql = query['queryText'].replace('${__from}', '1798624800000').replace('${__to}', '1798628400000')
+                        for selection in (('bl-borik',), ('bl-borik', 'bl-centar'), stations):
+                            quoted = ','.join("'" + item.replace("'", "''") + "'" for item in selection)
+                            expanded = sql.replace('${station:sqlstring}', quoted)
+                            rows = conn.execute(expanded).fetchall()
+                            self.assertIsInstance(rows, list)
+                            if query['queryType'] == 'time series':
+                                self.assertEqual(query['timeColumns'], ['time'])
+                                self.assertTrue(all(isinstance(row[0], int) for row in rows))
+                                self.assertTrue(all(row[0] >= 1798624800 and row[0] <= 1798628400 for row in rows))
+                            else:
+                                self.assertEqual(query['timeColumns'], [])
+                        self.assertNotIn('$station', sql)
+            conn.close()
+            self.assertEqual(query_count, 9)
+
+    def test_datasource_is_readonly_and_analytics_atomic_replacement_refreshes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); target = root / 'analytics.sqlite3'
+            c = sqlite3.connect(target); c.execute('CREATE TABLE monitor_status(key TEXT,value TEXT)'); c.execute("INSERT INTO monitor_status VALUES('sync','one')"); c.commit(); c.close()
+            # A separate read-only connection cannot mutate the published analytics DB.
+            c = sqlite3.connect(f'file:{target}?mode=ro&_pragma=query_only(1)', uri=True)
+            self.assertEqual(c.execute("SELECT value FROM monitor_status WHERE key='sync'").fetchone()[0], 'one')
+            with self.assertRaises(sqlite3.OperationalError):
+                c.execute("UPDATE monitor_status SET value='mutated'")
+            c.close()
+            replacement = root / 'replacement.sqlite3'
+            c = sqlite3.connect(replacement); c.execute('CREATE TABLE monitor_status(key TEXT,value TEXT)'); c.execute("INSERT INTO monitor_status VALUES('sync','two')"); c.commit(); c.close()
+            os.replace(replacement, target)
+            c = sqlite3.connect(f'file:{target}?mode=ro&_pragma=query_only(1)', uri=True)
+            self.assertEqual(c.execute("SELECT value FROM monitor_status WHERE key='sync'").fetchone()[0], 'two')
+            c.close()
+
+    def test_grafana_profiles_allow_only_local_explicit_ipv4(self):
+        self.assertEqual(bind_profile.resolve_bind_address('LOOPBACK'), '127.0.0.1')
+        with self.assertRaises(ValueError):
+            bind_profile.resolve_bind_address('LOOPBACK', '192.0.2.5')
+        with self.assertRaises(ValueError):
+            bind_profile.resolve_bind_address('LAN')
+        with self.assertRaises(ValueError):
+            bind_profile.resolve_bind_address('LAN', '0.0.0.0', {'192.168.1.8'})
+        with self.assertRaises(ValueError):
+            bind_profile.resolve_bind_address('LAN', '192.168.1.9', {'192.168.1.8'})
+        self.assertEqual(bind_profile.resolve_bind_address('LAN', '192.168.1.8', {'192.168.1.8'}), '192.168.1.8')
+
+    def test_fix03_upgrade_is_repeatable_and_has_separate_config_recovery(self):
+        deploy = SCRIPT.with_name('grafana-admin-fix03-deploy.sh').read_text()
+        rollback = SCRIPT.with_name('grafana-admin-fix03-rollback.sh').read_text()
+        self.assertIn('if [[ ! -e "$STATE_DIR/backup-complete" ]]', deploy)
+        self.assertIn('backup_item "$INI" grafana-ini', deploy)
+        self.assertIn('trap \'rc=$?; if [[ $rc -ne 0 ]]; then rollback; fi\' EXIT', deploy)
+        self.assertIn('restore_item /etc/grafana/grafana.ini grafana-ini', rollback)
+        self.assertIn('restore_item /etc/grafana/provisioned-dashboards/cfi-aqm dashboards', rollback)
+        self.assertNotIn('cfi-aqm-collect', deploy + rollback)
+        self.assertNotIn('/home/cfi-aqm/.local/share/cfi-aqm', deploy + rollback)
+        self.assertNotIn('iptables', deploy + rollback)
+        self.assertIn('mode=ro&_pragma=query_only(1)', (SCRIPT.parents[1] / 'grafana/provisioning/datasources/cfi-aqm.yaml').read_text())
+
+    def test_fix03_config_backup_restore_and_absent_path_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); state = root / 'private-state'; config = root / 'grafana.ini'
+            config.write_text('[server]\nhttp_addr = 127.0.0.1\n')
+            config_recovery.backup(config, state, 'ini')
+            config.write_text('[server]\nhttp_addr = 192.168.1.8\n')
+            config_recovery.restore(config, state, 'ini')
+            self.assertIn('127.0.0.1', config.read_text())
+            absent = root / 'provisioning' / 'dashboards.yml'
+            config_recovery.backup(absent, state, 'dashboards')
+            absent.parent.mkdir(parents=True)
+            absent.write_text('mutated')
+            config_recovery.restore(absent, state, 'dashboards')
+            self.assertFalse(absent.exists())
+            config_recovery.restore(absent, state, 'dashboards')
+            original_dir = root / 'dashboard-dir'
+            original_dir.mkdir(); (original_dir / 'one.json').write_text('{"version":1}')
+            config_recovery.backup(original_dir, state, 'dashboard-dir')
+            (original_dir / 'one.json').write_text('{"version":2}')
+            (original_dir / 'extra.json').write_text('{}')
+            config_recovery.restore(original_dir, state, 'dashboard-dir')
+            self.assertEqual((original_dir / 'one.json').read_text(), '{"version":1}')
+            self.assertFalse((original_dir / 'extra.json').exists())
+
     def test_install_hardening_is_pinned_dynamic_and_precedes_package_start(self):
         installer = SCRIPT.with_name("grafana-admin-install.sh").read_text()
         self.assertNotIn("/run/user/1001", installer)
@@ -34,8 +157,10 @@ class AnalyticsSyncTests(unittest.TestCase):
         self.assertIn("PLUGIN_VERSION=4.1.3", installer)
         self.assertNotIn("grafana-cli", installer)
         self.assertIn('cli --homepath "$GRAFANA_HOME" --config "$GRAFANA_CONFIG"', installer)
-        self.assertLess(installer.index('GF_SERVER_HTTP_ADDR=127.0.0.1'), installer.index('apt-get install -y grafana'))
-        self.assertIn("assert_grafana_loopback_only", installer)
+        self.assertLess(installer.index('Environment=\"GF_SERVER_HTTP_ADDR=$BIND_ADDRESS\"'), installer.index('apt-get install -y grafana'))
+        self.assertIn("assert_grafana_profile_only", installer)
+        self.assertIn("preinstall_disabled", installer)
+        self.assertIn("grafana_bind_profile.py", installer)
         rollback = SCRIPT.with_name("grafana-admin-rollback.sh").read_text()
         self.assertNotIn("grafana-cli", rollback)
         self.assertIn('cli --homepath "$GRAFANA_HOME" --config "$GRAFANA_CONFIG"', rollback)

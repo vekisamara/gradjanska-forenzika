@@ -2,7 +2,53 @@
 
 ## Preflight record
 
-The earlier read-only preflight on 2026-12-29 found approximately 187 GiB free on `/home` and 13 GiB available RAM; existing CFI Docker services were active. The current observed runtime supplied by the owner reports Grafana 13.4.1 and SQLite plugin 4.1.3 active, with the analytics timer enabled and its service failing on WAL snapshot. FIX02 therefore uses the narrow updater below; the full installation instructions remain for a fresh host. No collector service, source database, RAW file, firewall rule, SSH setting or network setting is changed by this plan.
+The earlier read-only preflight on 2026-12-29 found approximately 187 GiB free on `/home` and 13 GiB available RAM; existing CFI Docker services were active. The owner reports Grafana 13.4.1, SQLite plugin 4.1.3, an operational FIX02 snapshot/analytics pipeline, and functional acceptance 6/6 PASS. FIX03 updates the dashboard query model, datasource URI, Grafana plugin settings and listener-profile support. No FIX03 host deployment has been performed. No collector service, source database, RAW file, firewall rule, SSH setting or network setting is changed by this plan.
+
+
+## FIX03 dashboard/config upgrade
+
+For a clean installation, use `grafana-admin-install.sh` below with the desired profile. The dedicated FIX03 updater is for the already-installed FIX02 runtime. It updates only Grafana provisioning, Grafana INI settings, and the Grafana bind drop-in; it does not reinstall the SQLite plugin or alter the collector, analytics timer, source DB, RAW archive, or staging snapshot. A root-only recovery copy of each preexisting Grafana config/provisioning path is created once so `grafana-admin-fix03-rollback.sh` can restore it.
+
+Default, private access profile:
+
+```sh
+sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-fix03-deploy.sh \
+  "$PWD/gfo-analytics/cfi-air-quality-monitor" LOOPBACK
+```
+
+Explicit LAN profile (only after the administrator chooses and verifies the host's local IPv4 address):
+
+```sh
+sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-fix03-deploy.sh \
+  "$PWD/gfo-analytics/cfi-air-quality-monitor" LAN 192.168.101.136
+```
+
+The example address is supplied by the owner for host `dva`; it is not embedded in the reusable baseline or scripts. The updater validates it against `ip -j -4 addr show`, binds Grafana only to that address, preserves authentication and disables anonymous access. It never modifies firewall rules. For LAN mode, the owner must restrict the existing firewall to trusted LAN clients and configure a DHCP reservation (or otherwise guarantee the address remains assigned). Grafana serves HTTP, so credentials and dashboard data are not encrypted on the LAN; use TLS before broader or untrusted-network access. No public listener is configured.
+
+The datasource path is exactly `file:/var/lib/cfi-aqm-analytics/analytics.sqlite3?mode=ro&_pragma=query_only(1)`. Dashboard targets use the plugin's `rawQueryText`, `queryText`, `queryType`, and `timeColumns` model. Time-series panels compare Unix epoch seconds and select an epoch `time` column; source measurement timestamps stay alongside acquisition time. Station selection is interpolated with `${station:sqlstring}`. The integrity dashboard now defines its own station variable.
+
+Plugin auto-preinstallation of Grafana's suggested plugins is disabled with the Grafana 13 `[plugins] preinstall_disabled = true` setting. The already-installed SQLite plugin remains pinned at 4.1.3; the updater does not remove or reinstall it.
+
+For authenticated live API tests, enter credentials interactively (do not place them on a command line or in the repo):
+
+```sh
+read -r -p 'Grafana username: ' CFI_GRAFANA_USER
+read -r -s -p 'Grafana password: ' CFI_GRAFANA_PASSWORD; echo
+export CFI_GRAFANA_USER CFI_GRAFANA_PASSWORD
+export CFI_GRAFANA_URL=http://127.0.0.1:3000
+python3 gfo-analytics/cfi-air-quality-monitor/tests/grafana_api_smoke.py
+unset CFI_GRAFANA_USER CFI_GRAFANA_PASSWORD CFI_GRAFANA_URL
+```
+
+Set `CFI_GRAFANA_URL` to the explicitly configured LAN address only when running from an authorized LAN host. The script queries all nine panels and station selection variants through `/api/ds/query`, checks returned frame types and confirms a write query is rejected. The unauthenticated health endpoint was reachable at the owner-reported LAN URL; the datasource API correctly required authentication. No credentials were available to this deployment preparation, so authenticated production API execution remains pending.
+
+Restore the pre-FIX03 Grafana configuration and dashboards with:
+
+```sh
+sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-fix03-rollback.sh
+```
+
+This restores the captured Grafana INI, listener drop-in, datasource provisioning and dashboard provisioning, then restarts only Grafana. It does not touch analytics, collector services, source DB, RAW archive, staging or firewall.
 
 ## Install on the HP laptop
 
@@ -46,7 +92,7 @@ sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-install.sh 
   "$PWD/gfo-analytics/cfi-air-quality-monitor"
 ```
 
-The script installs Grafana OSS from Grafana Labs' signed stable APT repository, installs the locked `frser-sqlite-datasource` **4.1.3**, provisions dashboards/data source, and starts only the new analytics pipeline timer and `grafana-server`. Plugin version and download URL are recorded in `grafana/plugins.lock`; the installer checks the installed plugin manifest. Grafana 13 CLI is invoked as `grafana cli` with explicit homepath, config and plugin paths. It does not grant sudo to `cfi-aqm` or alter group memberships. Before installing Grafana, the installer writes and loads a systemd drop-in setting `GF_SERVER_HTTP_ADDR=127.0.0.1`, so the package's automatic post-install start inherits the loopback bind. If any existing Grafana process is not verified loopback-only, or its active service has no verifiable listener, the installer exits before making changes. It checks listeners again after package installation and after final restart; failure stops only Grafana.
+The script installs Grafana OSS from Grafana Labs' signed stable APT repository, installs the locked `frser-sqlite-datasource` **4.1.3**, provisions dashboards/data source, and starts only the new analytics pipeline timer and `grafana-server`. Plugin version and download URL are recorded in `grafana/plugins.lock`; the installer checks the installed plugin manifest. Grafana suggested plugin preinstallation is disabled with `[plugins] preinstall_disabled = true`; the pinned SQLite plugin is installed explicitly. Grafana 13 CLI is invoked as `grafana cli` with explicit homepath, config and plugin paths. It does not grant sudo to `cfi-aqm` or alter group memberships. Before installing Grafana, the installer writes and loads a systemd drop-in setting `GF_SERVER_HTTP_ADDR` to the validated profile address, so the package's automatic post-install start inherits that bind. The default `LOOPBACK` profile requires every listener to match `127.0.0.1`; an explicitly requested `LAN` profile requires the chosen non-loopback IPv4 address to be assigned to a local interface. Wildcard listeners are rejected. It checks listeners again after package installation and after final restart; failure stops only Grafana.
 
 The existing P1 analytics timer name remains enabled. Its target is updated to a sandboxed pipeline that starts, in order, `cfi-aqm-snapshot.service` and then the unchanged read-only analytics transformation service. The snapshot producer opens the original DB with SQLite `mode=ro` and uses the SQLite Backup API into `/var/lib/cfi-aqm-staging`. Its unit keeps `ProtectSystem=strict` and `ProtectHome=read-only`, with a narrow writable exception to the same collector-owned data directory already writable by the collector, because SQLite must coordinate/create `aqm.sqlite3-shm` for read-only WAL access. It never changes source journal mode. The destination is normalized to DELETE journal mode and integrity-checked before atomic publication. The staging directory is `0700` for `cfi-aqm`; Grafana cannot read it. Analytics transformation has read-only access to the staging snapshot and RAW input and write access only to the separate analytics output.
 

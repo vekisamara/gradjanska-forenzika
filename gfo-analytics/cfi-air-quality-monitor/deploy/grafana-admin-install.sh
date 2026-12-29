@@ -12,9 +12,15 @@ PLUGIN_VERSION=4.1.3
 PLUGIN_URL="https://github.com/fr-ser/grafana-sqlite-datasource/releases/download/v${PLUGIN_VERSION}/frser-sqlite-datasource-${PLUGIN_VERSION}.zip"
 PLUGIN_DIR="/var/lib/grafana/plugins/$PLUGIN_ID"
 PLUGIN_MANIFEST="$PLUGIN_DIR/plugin.json"
+GRAFANA_BIN=/usr/share/grafana/bin/grafana
+GRAFANA_HOME=/usr/share/grafana
+GRAFANA_CONFIG=/etc/grafana/grafana.ini
+GRAFANA_PLUGINS=/var/lib/grafana/plugins
+STAGING_DIR=/var/lib/cfi-aqm-staging
 STATE_DIR=/var/lib/cfi-aqm-grafana-p1
 
 test -f "$PROJECT_DIR/deploy/sync_analytics.py"
+test -f "$PROJECT_DIR/deploy/snapshot_source.py"
 test -f "$PROJECT_DIR/deploy/preflight_readonly.py"
 test -f "$PROJECT_DIR/grafana/provisioning/datasources/cfi-aqm.yaml"
 test -S "$BUS_SOCKET" || { echo "Missing user manager bus at $BUS_SOCKET; stop without changing collector state." >&2; exit 1; }
@@ -99,6 +105,7 @@ systemctl daemon-reload
 
 install -d -o root -g root -m 0755 /usr/local/lib/cfi-aqm
 install -o root -g root -m 0644 "$PROJECT_DIR/deploy/sync_analytics.py" /usr/local/lib/cfi-aqm/sync_analytics.py
+install -o root -g root -m 0644 "$PROJECT_DIR/deploy/snapshot_source.py" /usr/local/lib/cfi-aqm/snapshot_source.py
 
 apt-get update
 apt-get install -y apt-transport-https wget gnupg
@@ -125,7 +132,8 @@ assert_grafana_loopback_only || {
 
 if [[ ! -f "$PLUGIN_MANIFEST" ]]; then
     : > "$STATE_DIR/sqlite-plugin-installed-by-cfi-aqm-p1"
-    grafana-cli --pluginUrl "$PLUGIN_URL" plugins install "$PLUGIN_ID"
+    "$GRAFANA_BIN" cli --homepath "$GRAFANA_HOME" --config "$GRAFANA_CONFIG" \
+        --pluginsDir "$GRAFANA_PLUGINS" --pluginUrl "$PLUGIN_URL" plugins install "$PLUGIN_ID"
 fi
 installed_version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["info"]["version"])' "$PLUGIN_MANIFEST")"
 [[ "$installed_version" == "$PLUGIN_VERSION" ]] || {
@@ -139,12 +147,16 @@ id -Gn grafana | tr ' ' '\n' | grep -qx grafana || {
     exit 1
 }
 install -d -o cfi-aqm -g grafana -m 2750 /var/lib/cfi-aqm-analytics
+SERVICE_GROUP="$(id -gn "$SERVICE_USER")"
+install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0700 "$STAGING_DIR"
 install -d -o root -g grafana -m 0750 /etc/grafana/provisioned-dashboards/cfi-aqm
 install -o root -g grafana -m 0640 "$PROJECT_DIR/grafana/provisioning/datasources/cfi-aqm.yaml" /etc/grafana/provisioning/datasources/cfi-aqm.yaml
 install -o root -g grafana -m 0640 "$PROJECT_DIR/grafana/provisioning/dashboards/cfi-aqm.yaml" /etc/grafana/provisioning/dashboards/cfi-aqm.yaml
 install -o root -g grafana -m 0640 "$PROJECT_DIR"/grafana/dashboards/*.json /etc/grafana/provisioned-dashboards/cfi-aqm/
 install -D -o root -g root -m 0644 "$PROJECT_DIR/deploy/cfi-aqm-analytics-sync.service" /etc/systemd/user/cfi-aqm-analytics-sync.service
 install -D -o root -g root -m 0644 "$PROJECT_DIR/deploy/cfi-aqm-analytics-sync.timer" /etc/systemd/user/cfi-aqm-analytics-sync.timer
+install -D -o root -g root -m 0644 "$PROJECT_DIR/deploy/cfi-aqm-snapshot.service" /etc/systemd/user/cfi-aqm-snapshot.service
+install -D -o root -g root -m 0644 "$PROJECT_DIR/deploy/cfi-aqm-analytics-pipeline.service" /etc/systemd/user/cfi-aqm-analytics-pipeline.service
 
 python3 <<'PY'
 from pathlib import Path
@@ -182,7 +194,8 @@ PY
 systemctl daemon-reload
 run_cfi_systemctl daemon-reload
 run_cfi_systemctl enable --now cfi-aqm-analytics-sync.timer
-run_cfi_systemctl start cfi-aqm-analytics-sync.service
+run_cfi_systemctl restart cfi-aqm-analytics-sync.timer
+run_cfi_systemctl start cfi-aqm-analytics-pipeline.service
 systemctl enable --now grafana-server
 systemctl restart grafana-server
 assert_grafana_loopback_only || {

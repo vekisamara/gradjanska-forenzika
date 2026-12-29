@@ -1,0 +1,15 @@
+[Unit]
+Description=Create standalone CFI AQM SQLite snapshot
+After=default.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/cfi-aqm/snapshot_source.py --source %h/.local/share/cfi-aqm/aqm.sqlite3 --target /var/lib/cfi-aqm-staging/collector-snapshot.sqlite3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+# SQLite read-only WAL access may need to create -shm beside the live DB.
+# This is the same data-directory write scope already granted to the collector.
+ReadWritePaths=%h/.local/share/cfi-aqm /var/lib/cfi-aqm-staging

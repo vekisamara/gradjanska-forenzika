@@ -2,7 +2,7 @@
 
 ## Preflight record
 
-Read-only preflight on 2026-12-29 found approximately 187 GiB free on `/home` and 13 GiB available RAM. Grafana was not installed. Existing CFI Docker services were active, so this deployment uses the official Debian package rather than adding another container. The existing collector account is private to its owner; the service and timer status must be captured by the owner after deployment. No collector service, source database, RAW file, firewall rule, SSH setting or network setting is changed by this plan.
+The earlier read-only preflight on 2026-12-29 found approximately 187 GiB free on `/home` and 13 GiB available RAM; existing CFI Docker services were active. The current observed runtime supplied by the owner reports Grafana 13.4.1 and SQLite plugin 4.1.3 active, with the analytics timer enabled and its service failing on WAL snapshot. FIX02 therefore uses the narrow updater below; the full installation instructions remain for a fresh host. No collector service, source database, RAW file, firewall rule, SSH setting or network setting is changed by this plan.
 
 ## Install on the HP laptop
 
@@ -26,7 +26,18 @@ sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
 sudo -u cfi-aqm /usr/bin/python3 "$PWD/gfo-analytics/cfi-air-quality-monitor/deploy/preflight_readonly.py" --data /home/cfi-aqm/.local/share/cfi-aqm
 ```
 
-The preflight prints aggregate counts, integrity status and free space only. It opens SQLite with `mode=ro`, never changes the journal mode, and hashes the RAW archive without publishing its content. Stop and investigate if `ok` is false. If `raw_pending_unreferenced` is nonzero, leave the collector running and repeat the preflight after 10 minutes; proceed when `ok` is true and that pending count is zero. Retain the output privately until sanitized.
+The preflight prints aggregate counts, integrity status and free space only. It opens SQLite with `mode=ro`, never changes the journal mode, and hashes the RAW archive without publishing its content. WAL-mode SQLite may temporarily create its coordination `-shm` sidecar in the account-owned data directory; it does not write database pages or change journal mode. Stop and investigate if `ok` is false. If `raw_pending_unreferenced` is nonzero, leave the collector running and repeat the preflight after 10 minutes; proceed when `ok` is true and that pending count is zero. Retain the output privately until sanitized. The current FIX02 update can be deployed only after owner approval and does not require a fresh Grafana package installation.
+
+## FIX02 update for the already-installed host
+
+The observed host already has Grafana 13.4.1 and SQLite plugin 4.1.3. After owner approval, use this narrowly scoped updater instead of rerunning the full package installer:
+
+```sh
+sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-fix02-deploy.sh \
+  "$PWD/gfo-analytics/cfi-air-quality-monitor"
+```
+
+It only installs the source snapshot script and four `cfi-aqm` user units, creates the private staging directory, reloads/restarts the P1 analytics timer, and starts one pipeline run. It does not invoke APT or Grafana CLI and does not restart Grafana or any collector unit. It will return a nonzero status if the cfi-aqm user bus is unavailable or snapshot/analytics service fails.
 
 When preflight is `ok`, run the installer as the computer administrator:
 
@@ -35,7 +46,9 @@ sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-install.sh 
   "$PWD/gfo-analytics/cfi-air-quality-monitor"
 ```
 
-The script installs Grafana OSS from Grafana Labs' signed stable APT repository, installs the locked `frser-sqlite-datasource` **4.1.3**, provisions dashboards/data source, and starts only the new analytics timer and `grafana-server`. Plugin version and download URL are recorded in `grafana/plugins.lock`; the installer checks the installed plugin manifest. It does not grant sudo to `cfi-aqm` or alter group memberships. Before installing Grafana, the installer writes and loads a systemd drop-in setting `GF_SERVER_HTTP_ADDR=127.0.0.1`, so the package's automatic post-install start inherits the loopback bind. If any existing Grafana process is not verified loopback-only, or its active service has no verifiable listener, the installer exits before making changes. It checks listeners again after package installation and after final restart; failure stops only Grafana.
+The script installs Grafana OSS from Grafana Labs' signed stable APT repository, installs the locked `frser-sqlite-datasource` **4.1.3**, provisions dashboards/data source, and starts only the new analytics pipeline timer and `grafana-server`. Plugin version and download URL are recorded in `grafana/plugins.lock`; the installer checks the installed plugin manifest. Grafana 13 CLI is invoked as `grafana cli` with explicit homepath, config and plugin paths. It does not grant sudo to `cfi-aqm` or alter group memberships. Before installing Grafana, the installer writes and loads a systemd drop-in setting `GF_SERVER_HTTP_ADDR=127.0.0.1`, so the package's automatic post-install start inherits the loopback bind. If any existing Grafana process is not verified loopback-only, or its active service has no verifiable listener, the installer exits before making changes. It checks listeners again after package installation and after final restart; failure stops only Grafana.
+
+The existing P1 analytics timer name remains enabled. Its target is updated to a sandboxed pipeline that starts, in order, `cfi-aqm-snapshot.service` and then the unchanged read-only analytics transformation service. The snapshot producer opens the original DB with SQLite `mode=ro` and uses the SQLite Backup API into `/var/lib/cfi-aqm-staging`. Its unit keeps `ProtectSystem=strict` and `ProtectHome=read-only`, with a narrow writable exception to the same collector-owned data directory already writable by the collector, because SQLite must coordinate/create `aqm.sqlite3-shm` for read-only WAL access. It never changes source journal mode. The destination is normalized to DELETE journal mode and integrity-checked before atomic publication. The staging directory is `0700` for `cfi-aqm`; Grafana cannot read it. Analytics transformation has read-only access to the staging snapshot and RAW input and write access only to the separate analytics output.
 
 Review the script and verify these conditions after it finishes:
 
@@ -44,6 +57,7 @@ sudo systemctl --no-pager --full status grafana-server
 sudo ss -ltnp | grep '127.0.0.1:3000'
 sudo -u grafana test ! -r /home/cfi-aqm/.local/share/cfi-aqm/aqm.sqlite3
 sudo -u grafana test ! -r /home/cfi-aqm/.local/share/cfi-aqm/raw
+sudo -u grafana test ! -r /var/lib/cfi-aqm-staging/collector-snapshot.sqlite3
 sudo -u grafana test -r /var/lib/cfi-aqm-analytics/analytics.sqlite3
 SERVICE_UID="$(id -u cfi-aqm)"
 sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
@@ -72,7 +86,7 @@ Grafana table panels provide CSV download from the panel menu. Dashboard timezon
 
 ## Operational verification to record after install
 
-1. Capture `systemctl --user list-timers` and analytics service journal for `cfi-aqm`; verify two successful sync executions separated by five minutes.
+1. Capture `systemctl --user list-timers` and journals for snapshot, pipeline, and analytics sync under `cfi-aqm`; verify two successful complete pipelines separated by five minutes.
 2. Compare counts and sample values in the dashboard with read-only SQL against the source DB as `cfi-aqm`; do not give the Grafana account access to the source.
 3. Stop only `grafana-server`, verify the collector timer still advances, then start Grafana again.
 4. Confirm the dashboard exposes Borik, Centar and Paprikovac and the data-source health panel shows a new sync time.
@@ -81,7 +95,26 @@ Grafana table panels provide CSV download from the panel menu. Dashboard timezon
 
 ## Limits
 
-The analytics status reflects the last successful snapshot. It cannot report a failed synchronization inside its own not-yet-published snapshot; check the systemd journal for that case. Source timestamp freshness is reported as unknown for ambiguous/nonexistent DST times. Wind units/direction, temperature and humidity units remain unverified. Current values reflect the upstream endpoint's `current` label and must not be interpreted as a precise five-minute sensor sample. No conclusion that Eko toplane caused a measured concentration is encoded.
+The analytics status reflects the last successful transformation. It cannot report a failed snapshot or synchronization inside its own not-yet-published snapshot; check the respective systemd journal. Source timestamp freshness is reported as unknown for ambiguous/nonexistent DST times. Wind units/direction, temperature and humidity units remain unverified. Current values reflect the upstream endpoint's `current` label and must not be interpreted as a precise five-minute sensor sample. No conclusion that Eko toplane caused a measured concentration is encoded.
+
+## Recovery after a failed snapshot
+
+The pipeline starts the transform only after the snapshot unit succeeds. On snapshot failure, the previous staging snapshot and previous analytics publication remain in place. Inspect and retry only the P1 pipeline; do not edit permissions, switch journal mode, or stop/reset collector services:
+
+```sh
+SERVICE_UID="$(id -u cfi-aqm)"
+sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
+  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$SERVICE_UID/bus" \
+  systemctl --user status cfi-aqm-snapshot.service cfi-aqm-analytics-pipeline.service cfi-aqm-analytics-sync.service --no-pager
+sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
+  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$SERVICE_UID/bus" \
+  journalctl --user -u cfi-aqm-snapshot.service -u cfi-aqm-analytics-pipeline.service -u cfi-aqm-analytics-sync.service -n 100 --no-pager
+sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
+  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$SERVICE_UID/bus" \
+  systemctl --user start cfi-aqm-analytics-pipeline.service
+```
+
+The manual retry does not stop or reconfigure collection. If it fails again, keep the previous analytics snapshot and investigate the reported staging/source access error before retrying.
 
 ## RAW verification race handling
 
@@ -89,7 +122,7 @@ The collector atomically publishes a content-addressed RAW file before committin
 
 ## Rollback
 
-Run the rollback script as administrator to disable and remove only the analytics timer, Grafana provisioning, analytics copy and P1 synchronizer. It leaves the Grafana package stopped and disabled, retains its loopback systemd override, and does not remove collector files or units:
+Run the rollback script as administrator to disable and remove only the analytics timer, pipeline/snapshot units, staging snapshot, Grafana provisioning, analytics copy and P1 synchronizer. It leaves the Grafana package stopped and disabled, retains its loopback systemd override, and does not remove collector files or units:
 
 ```sh
 sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-rollback.sh

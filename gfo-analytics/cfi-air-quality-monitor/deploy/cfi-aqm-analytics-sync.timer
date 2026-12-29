@@ -5,7 +5,7 @@ Description=Refresh the CFI AQM analytics snapshot every five minutes
 OnBootSec=2min
 OnUnitActiveSec=5min
 AccuracySec=15s
-Unit=cfi-aqm-analytics-sync.service
+Unit=cfi-aqm-analytics-pipeline.service
 
 [Install]
 WantedBy=timers.target

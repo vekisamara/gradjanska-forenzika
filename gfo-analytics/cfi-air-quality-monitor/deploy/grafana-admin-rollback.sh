@@ -10,6 +10,10 @@ SERVICE_UID="$(id -u "$SERVICE_USER")"
 RUNTIME_DIR="/run/user/$SERVICE_UID"
 BUS_SOCKET="$RUNTIME_DIR/bus"
 STATE_DIR=/var/lib/cfi-aqm-grafana-p1
+GRAFANA_BIN=/usr/share/grafana/bin/grafana
+GRAFANA_HOME=/usr/share/grafana
+GRAFANA_CONFIG=/etc/grafana/grafana.ini
+GRAFANA_PLUGINS=/var/lib/grafana/plugins
 
 if [[ "$REMOVE_PACKAGE" == true && ! -e "$STATE_DIR/grafana-package-installed-by-cfi-aqm-p1" ]]; then
     echo 'Refusing package removal: this deployment did not record installing Grafana.' >&2
@@ -22,6 +26,7 @@ run_cfi_systemctl() {
 }
 
 run_cfi_systemctl disable --now cfi-aqm-analytics-sync.timer || true
+run_cfi_systemctl stop cfi-aqm-analytics-pipeline.service cfi-aqm-snapshot.service || true
 run_cfi_systemctl stop cfi-aqm-analytics-sync.service || true
 systemctl disable --now grafana-server || true
 
@@ -29,11 +34,18 @@ rm -f /etc/grafana/provisioning/datasources/cfi-aqm.yaml
 rm -f /etc/grafana/provisioning/dashboards/cfi-aqm.yaml
 rm -f /etc/grafana/provisioned-dashboards/cfi-aqm/*.json
 rm -f /etc/systemd/user/cfi-aqm-analytics-sync.service /etc/systemd/user/cfi-aqm-analytics-sync.timer
+rm -f /etc/systemd/user/cfi-aqm-snapshot.service /etc/systemd/user/cfi-aqm-analytics-pipeline.service
 rm -f /usr/local/lib/cfi-aqm/sync_analytics.py
+rm -f /usr/local/lib/cfi-aqm/snapshot_source.py
 rm -f /var/lib/cfi-aqm-analytics/analytics.sqlite3
 if [[ -e "$STATE_DIR/sqlite-plugin-installed-by-cfi-aqm-p1" ]]; then
-    rm -rf /var/lib/grafana/plugins/frser-sqlite-datasource
+    if [[ -x "$GRAFANA_BIN" ]]; then
+        "$GRAFANA_BIN" cli --homepath "$GRAFANA_HOME" --config "$GRAFANA_CONFIG" \
+            --pluginsDir "$GRAFANA_PLUGINS" plugins remove frser-sqlite-datasource || true
+    fi
+    rm -rf "$GRAFANA_PLUGINS/frser-sqlite-datasource"
 fi
+rm -f /var/lib/cfi-aqm-staging/collector-snapshot.sqlite3
 systemctl daemon-reload
 run_cfi_systemctl daemon-reload || true
 

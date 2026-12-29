@@ -1,6 +1,10 @@
 import importlib.util
 import json
 import os
+import stat
+import threading
+import time
+from unittest import mock
 import sqlite3
 import tempfile
 import time
@@ -16,6 +20,10 @@ PREFLIGHT_SCRIPT = SCRIPT.with_name("preflight_readonly.py")
 preflight_spec = importlib.util.spec_from_file_location("preflight_readonly", PREFLIGHT_SCRIPT)
 preflight = importlib.util.module_from_spec(preflight_spec)
 preflight_spec.loader.exec_module(preflight)
+SNAPSHOT_SCRIPT = SCRIPT.with_name("snapshot_source.py")
+snapshot_spec = importlib.util.spec_from_file_location("snapshot_source", SNAPSHOT_SCRIPT)
+snapshotmod = importlib.util.module_from_spec(snapshot_spec)
+snapshot_spec.loader.exec_module(snapshotmod)
 
 
 class AnalyticsSyncTests(unittest.TestCase):
@@ -24,14 +32,35 @@ class AnalyticsSyncTests(unittest.TestCase):
         self.assertNotIn("/run/user/1001", installer)
         self.assertIn('SERVICE_UID="$(id -u "$SERVICE_USER")"', installer)
         self.assertIn("PLUGIN_VERSION=4.1.3", installer)
+        self.assertNotIn("grafana-cli", installer)
+        self.assertIn('cli --homepath "$GRAFANA_HOME" --config "$GRAFANA_CONFIG"', installer)
         self.assertLess(installer.index('GF_SERVER_HTTP_ADDR=127.0.0.1'), installer.index('apt-get install -y grafana'))
         self.assertIn("assert_grafana_loopback_only", installer)
         rollback = SCRIPT.with_name("grafana-admin-rollback.sh").read_text()
+        self.assertNotIn("grafana-cli", rollback)
+        self.assertIn('cli --homepath "$GRAFANA_HOME" --config "$GRAFANA_CONFIG"', rollback)
         self.assertIn('SERVICE_UID="$(id -u "$SERVICE_USER")"', rollback)
         self.assertNotIn("cfi-aqm-collect.service", rollback)
         self.assertNotIn("/home/cfi-aqm/.local/share/cfi-aqm", rollback)
         lock = SCRIPT.parents[1] / "grafana" / "plugins.lock"
         self.assertIn("version=4.1.3", lock.read_text())
+        sync_unit = SCRIPT.with_name("cfi-aqm-analytics-sync.service").read_text()
+        self.assertIn("/var/lib/cfi-aqm-staging/collector-snapshot.sqlite3", sync_unit)
+        self.assertIn("ReadOnlyPaths=%h/.local/share/cfi-aqm /var/lib/cfi-aqm-staging", sync_unit)
+        snapshot_unit = SCRIPT.with_name("cfi-aqm-snapshot.service").read_text()
+        self.assertIn("ReadWritePaths=%h/.local/share/cfi-aqm /var/lib/cfi-aqm-staging", snapshot_unit)
+        self.assertIn('mode=ro', SNAPSHOT_SCRIPT.read_text())
+        pipeline = SCRIPT.with_name("cfi-aqm-analytics-pipeline.service").read_text()
+        self.assertLess(pipeline.index("start cfi-aqm-snapshot.service"), pipeline.index("start cfi-aqm-analytics-sync.service"))
+        timer = SCRIPT.with_name("cfi-aqm-analytics-sync.timer").read_text()
+        self.assertIn("Unit=cfi-aqm-analytics-pipeline.service", timer)
+        install_service = SCRIPT.with_name("grafana-admin-install.sh").read_text()
+        self.assertIn("-m 0700 \"$STAGING_DIR\"", install_service)
+        narrow = SCRIPT.with_name("grafana-admin-fix02-deploy.sh").read_text()
+        self.assertNotIn("grafana-server", narrow)
+        self.assertNotIn("apt-get", narrow)
+        self.assertNotIn("cfi-aqm-collect", narrow)
+        self.assertIn("restart cfi-aqm-analytics-sync.timer", narrow)
 
     def test_recent_raw_blob_during_collector_db_commit_gap_is_pending_then_flagged(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -77,7 +106,9 @@ class AnalyticsSyncTests(unittest.TestCase):
             INSERT INTO event VALUES('e1','private detail');
             """)
             c.commit(); c.close()
-            result = syncmod.sync(source, target)
+            staging = root / "staging.sqlite3"
+            snapshotmod.snapshot(source, staging)
+            result = syncmod.sync(staging, target)
             self.assertTrue(result["ok"])
             self.assertEqual(result["counts"]["sample_revision"], 1)
             c = sqlite3.connect(target)
@@ -89,7 +120,9 @@ class AnalyticsSyncTests(unittest.TestCase):
             self.assertNotIn("raw_path", {r[1] for r in c.execute("PRAGMA table_info(acquisition)")})
             self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             c.close()
-            self.assertEqual(sqlite3.connect(source).execute("SELECT count(*) FROM event").fetchone()[0], 1)
+            unchanged = sqlite3.connect(source)
+            self.assertEqual(unchanged.execute("SELECT count(*) FROM event").fetchone()[0], 1)
+            unchanged.close()
             for dashboard in (SCRIPT.parents[1] / "grafana" / "dashboards").glob("*.json"):
                 definition = json.loads(dashboard.read_text())
                 for panel in definition["panels"]:
@@ -130,6 +163,110 @@ class AnalyticsSyncTests(unittest.TestCase):
             self.assertTrue(result["ok"])
             self.assertEqual(result["raw_files_checked"], 1)
             self.assertEqual(source.stat().st_mtime_ns, before)
+
+
+class SourceSnapshotTests(unittest.TestCase):
+    def create_wal_db(self, path):
+        c = sqlite3.connect(path)
+        self.assertEqual(c.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower(), "wal")
+        c.execute("CREATE TABLE reading(value INTEGER)")
+        c.execute("INSERT INTO reading VALUES(42)")
+        c.commit(); c.close()
+        self.assertFalse(Path(str(path) + "-wal").exists())
+        self.assertFalse(Path(str(path) + "-shm").exists())
+
+    def test_reproduce_ro_wal_backup_failure_when_directory_is_sandbox_readonly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source_dir = root / "source"; stage_dir = root / "stage"
+            source_dir.mkdir(); stage_dir.mkdir()
+            source = source_dir / "live.sqlite3"
+            self.create_wal_db(source)
+            os.chmod(source_dir, 0o500)
+            try:
+                with self.assertRaises(sqlite3.OperationalError):
+                    snapshotmod.snapshot(source, stage_dir / "published.sqlite3")
+                self.assertFalse((stage_dir / "published.sqlite3").exists())
+            finally:
+                os.chmod(source_dir, 0o700)
+
+    def test_absent_wal_shm_snapshot_is_independent_and_does_not_change_source_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / "live.sqlite3"; target = root / "stage" / "snapshot.sqlite3"
+            self.create_wal_db(source)
+            result = snapshotmod.snapshot(source, target)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["journal_mode"], "delete")
+            self.assertFalse(Path(str(target) + "-wal").exists())
+            self.assertFalse(Path(str(target) + "-shm").exists())
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+            c = sqlite3.connect(f"file:{target}?mode=ro", uri=True)
+            self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(c.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
+            self.assertEqual(c.execute("SELECT value FROM reading").fetchall(), [(42,)])
+            c.close()
+            c = sqlite3.connect(source)
+            self.assertEqual(c.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
+            c.close()
+
+    def test_snapshot_succeeds_during_concurrent_wal_transactions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / "live.sqlite3"; target = root / "stage.sqlite3"
+            c = sqlite3.connect(source)
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("CREATE TABLE batch(batch_id INTEGER, item INTEGER, padding BLOB)")
+            c.execute("CREATE TABLE marker(batch_id INTEGER PRIMARY KEY)")
+            c.execute("CREATE TABLE seed(value BLOB)")
+            c.executemany("INSERT INTO seed VALUES(?)", [(b'z'*4096,) for _ in range(5000)])
+            c.commit(); c.close()
+            ready = threading.Event(); committed = threading.Event(); errors = []
+            def writer():
+                try:
+                    db = sqlite3.connect(source, timeout=10)
+                    ready.set()
+                    for batch in range(40):
+                        with db:
+                            db.execute("INSERT INTO marker VALUES(?)", (batch,))
+                            db.executemany("INSERT INTO batch VALUES(?,?,?)", [(batch, i, b'x'*4096) for i in range(50)])
+                        committed.set()
+                    db.close()
+                except Exception as exc:
+                    errors.append(exc); ready.set()
+            thread = threading.Thread(target=writer)
+            thread.start(); self.assertTrue(ready.wait(5))
+            overlap = []
+            def during_backup(status, remaining, total):
+                if not overlap:
+                    overlap.append(True)
+                    self.assertTrue(committed.wait(5), "writer did not commit while the backup was in progress")
+            result = snapshotmod.snapshot(source, target, progress=during_backup)
+            thread.join(20)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(errors, [])
+            self.assertTrue(result["ok"])
+            c = sqlite3.connect(f"file:{target}?mode=ro", uri=True)
+            markers = c.execute("SELECT count(*) FROM marker").fetchone()[0]
+            items = c.execute("SELECT count(*) FROM batch").fetchone()[0]
+            self.assertEqual(items, markers * 50)
+            self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            c.close()
+
+    def test_failed_atomic_publish_keeps_previous_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / "live.sqlite3"; target = root / "snapshot.sqlite3"
+            self.create_wal_db(source)
+            snapshotmod.snapshot(source, target)
+            previous = target.read_bytes()
+            c = sqlite3.connect(source)
+            c.execute("INSERT INTO reading VALUES(99)"); c.commit(); c.close()
+            with mock.patch.object(snapshotmod.os, "replace", side_effect=OSError("simulated publish interruption")):
+                with self.assertRaises(OSError):
+                    snapshotmod.snapshot(source, target)
+            self.assertEqual(target.read_bytes(), previous)
+            self.assertEqual(list(root.glob(".snapshot.sqlite3.*.staging")), [])
+            c = sqlite3.connect(f"file:{target}?mode=ro", uri=True)
+            self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(c.execute("SELECT value FROM reading").fetchall(), [(42,)])
+            c.close()
 
 
 if __name__ == "__main__":

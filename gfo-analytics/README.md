@@ -7,6 +7,7 @@ Ovaj direktorij sadrži kanonske standarde, radne verzije, sheme i buduće anali
 ## Trenutni moduli
 
 - `election-data-standard/` — prvi kanonski podatkovni standard za izbornu analitiku.
+- [`cfi-air-quality-monitor/`](cfi-air-quality-monitor/README.md) — prototip kontinuiranog prikupljanja i analize javnih mjerenja kvaliteta vazduha (Banja Luka).
 
 ## Osnovno pravilo
 

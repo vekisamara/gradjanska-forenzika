@@ -1,50 +1,66 @@
 # CFI-AQM P0 deployment and operations
 
-This release uses Python's standard library, SQLite and a user-level systemd timer. The collector makes one HTTPS request per invocation, archives response bytes locally under a SHA-256 content address before parsing, and records every attempt in SQLite. Runtime data is not part of this repository.
+This release uses Python's standard library, SQLite, and user-level systemd units. The collector makes one HTTPS request per invocation. Runtime data remains in a private directory outside the repository.
 
-## Install on Debian/Linux
+## Repository and install paths
 
-Use a dedicated account and private paths. Copy this project directory to `~/.local/lib/cfi-aqm`, create a virtual environment (no packages are required), then install the user units:
+The checkout is `~/.local/lib/cfi-aqm` (repository root). The project package is nested at `~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor`; the virtual environment is at the checkout root. Persistent data is `~/.local/share/cfi-aqm`.
 
 ```sh
-mkdir -p ~/.local/lib/cfi-aqm ~/.config/systemd/user ~/.local/share/cfi-aqm
-cp -a gfo-analytics/cfi-air-quality-monitor/. ~/.local/lib/cfi-aqm/
+git clone --branch dev/cfi-aqm-001 --single-branch https://github.com/vekisamara/gradjanska-forenzika.git ~/.local/lib/cfi-aqm
 python3 -m venv ~/.local/lib/cfi-aqm/.venv
-install -m 0644 ~/.local/lib/cfi-aqm/deploy/cfi-aqm-collect.service ~/.config/systemd/user/
-install -m 0644 ~/.local/lib/cfi-aqm/deploy/cfi-aqm-collect.timer ~/.config/systemd/user/
+mkdir -p ~/.config/systemd/user ~/.local/share/cfi-aqm
+AQM_PROJECT="$HOME/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor"
+install -m 0644 "$AQM_PROJECT/deploy/cfi-aqm-collect.service" ~/.config/systemd/user/
+install -m 0644 "$AQM_PROJECT/deploy/cfi-aqm-collect.timer" ~/.config/systemd/user/
+install -m 0644 "$AQM_PROJECT/deploy/cfi-aqm-daily.service" ~/.config/systemd/user/
+install -m 0644 "$AQM_PROJECT/deploy/cfi-aqm-daily.timer" ~/.config/systemd/user/
 systemctl --user daemon-reload
-~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/src/cfi_aqm.py --data ~/.local/share/cfi-aqm collect
-systemctl --user enable --now cfi-aqm-collect.timer
+~/.local/lib/cfi-aqm/.venv/bin/python "$AQM_PROJECT/src/cfi_aqm.py" --data ~/.local/share/cfi-aqm collect
+systemctl --user enable --now cfi-aqm-collect.timer cfi-aqm-daily.timer
 ```
 
-User timers run only while the user system manager is alive. For unattended collection after logout and reboot, an administrator must enable lingering for the dedicated account (`loginctl enable-linger ACCOUNT`) or install equivalent system units. This project does not change login policy, power/sleep settings, firewall, or system-wide services. No public port is opened.
+Both service units use the same checkout, venv, and data paths shown above. The collection interval is five minutes. systemd prevents concurrent starts of the same oneshot unit; the collector also takes a nonblocking file lock to prevent manual/timer overlap.
 
-## Status and verification
+User timers normally require a live user manager. For unattended operation after logout and reboot, the host administrator must enable lingering for the dedicated service account. This changes login-manager behavior only for that account. Do not enable lingering for a shared personal/development account. Example after the dedicated account exists and is approved:
 
 ```sh
-systemctl --user status cfi-aqm-collect.timer cfi-aqm-collect.service
-systemctl --user list-timers cfi-aqm-collect.timer
-journalctl --user -u cfi-aqm-collect.service --since today
-~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/src/cfi_aqm.py --data ~/.local/share/cfi-aqm status
-~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/src/cfi_aqm.py --data ~/.local/share/cfi-aqm verify
-~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/src/cfi_aqm.py --data ~/.local/share/cfi-aqm export ~/.local/share/cfi-aqm/export.csv
+sudo loginctl enable-linger ACCOUNT
+loginctl show-user ACCOUNT -p Linger
 ```
 
-SQLite is the acquisition ledger. `raw/` contains immutable response blobs; verify reports each distinct referenced blob. `acquisition` contains attempts, including errors and repeated identical responses. `sample_revision` preserves changed source content as a new revision. Source timestamps remain raw strings because the endpoint does not provide an explicit UTC offset; do not treat request time as measurement time. Status reports stale current source timestamps separately from successful retrieval time. Unknown units remain null. The city source's redistribution licence is unverified, so keep runtime data private.
+The result must be `Linger=yes`. No password or administrator credentials belong in this repository or report. No firewall, network, power/sleep, or unrelated system service is changed by these units.
+
+## Status, integrity and coverage
+
+```sh
+systemctl --user status cfi-aqm-collect.timer cfi-aqm-daily.timer
+systemctl --user list-timers --all
+journalctl --user -u cfi-aqm-collect.service -u cfi-aqm-daily.service --since today
+~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py --data ~/.local/share/cfi-aqm status
+~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py --data ~/.local/share/cfi-aqm verify
+~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py --data ~/.local/share/cfi-aqm coverage
+```
+
+Status warns when free disk is below 1 GiB or 5%, latest successful acquisition is over 15 minutes old, a current source measurement is over 15 minutes old, or the latest acquisition failed/was rate limited. The 429 handler honours `Retry-After`; if missing or invalid it defers requests for five minutes. Deferred attempts are recorded and visible. No aggressive retries or retry storm are used.
+
+RAW writes use a same-directory temporary file, complete-write loop, file `fsync`, atomic no-overwrite publication, and directory `fsync`. Failed writes clean their temporary file; a final content-addressed filename never denotes a partially written response. `verify` checks every JSON blob in the full RAW tree, the hash encoded in its path, all database references, and missing, modified, or unreferenced files.
+
+The daily timer writes `manifests/YYYY-MM-DD.json`, containing every acquisition attempt for that UTC day and a SHA-256 inventory of the complete RAW archive. It also writes `reports/coverage_YYYY-MM-DD.json` with per-station/per-period revision counts, distinct source timestamps, first/last raw source timestamps, and acquisition-link counts. Daily service runs the manifest, archive verifier, and status commands; results go to the user journal.
+
+## Data and source limitations
+
+Source timestamps remain raw strings because the endpoint does not provide an explicit UTC offset. Ambiguous/nonexistent local times are not converted to invented UTC timestamps. Repeated identical values remain separate acquisition events linked to one normalized revision. Unknown units remain null. The municipal source's redistribution licence is unverified, so keep runtime data private. This project measures archive integrity, not institutional authenticity or measurement accuracy.
 
 ## Rollback
 
 ```sh
-systemctl --user disable --now cfi-aqm-collect.timer
-systemctl --user stop cfi-aqm-collect.service
+systemctl --user disable --now cfi-aqm-collect.timer cfi-aqm-daily.timer
+systemctl --user stop cfi-aqm-collect.service cfi-aqm-daily.service
 ```
 
-Keep `~/.local/share/cfi-aqm` (RAW blobs, SQLite and exports) for evidence retention. Remove only the project code and the two unit files if desired. Do not delete data as part of rollback. Confirm unrelated user services remain active.
+Keep `~/.local/share/cfi-aqm` (RAW archive, SQLite, manifests, coverage reports, and logs) for evidence retention. Remove only project code and unit files if desired. Do not delete data as part of rollback. Confirm unrelated services remain active.
 
-## Known P0 limitations
+## Follow-up
 
-- The observed source has three stations and three 14-cell periods; field units other than the five labelled in the public page's JS view remain unverified.
-- The endpoint is an observed public web interface, not a formal API or source-quality certification. No claim is made about measurement accuracy or legal compliance.
-- Historical sample timestamps are not backfilled. Repeated identical values remain separate acquisition events linked to one normalized revision.
-- Check disk capacity and backup the data directory to an owner-approved private destination. No automatic remote backup is configured.
-- A 24-hour and seven-day coverage review must be performed later; installation alone cannot establish those results.
+Review coverage and source freshness after 24 hours and seven days. These periods cannot be claimed complete at installation time. No additional sources, PostgreSQL, or Grafana are part of P0.

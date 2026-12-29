@@ -4,7 +4,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/lib/cfi-aqm/.venv/bin/python %h/.local/lib/cfi-aqm/src/cfi_aqm.py --data %h/.local/share/cfi-aqm collect
+ExecStart=%h/.local/lib/cfi-aqm/.venv/bin/python %h/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py --data %h/.local/share/cfi-aqm collect
 TimeoutStartSec=45
 NoNewPrivileges=true
 PrivateTmp=true

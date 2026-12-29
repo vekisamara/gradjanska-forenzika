@@ -1,0 +1,109 @@
+{
+  "schema_version": "0.1",
+  "as_of": "2026-12-29",
+  "status": "prototype",
+  "sources": [
+    {
+      "id": "bl-city-blaq",
+      "type": "public_web_json",
+      "url": "https://www.banjaluka.rs.ba/wp-admin/admin-ajax.php?action=blaq_read",
+      "public_page": "https://www.banjaluka.rs.ba/gradjani/podaci-o-kvalitetu-vazduha/",
+      "status": "manually_observed_json_2026-12-29",
+      "authentication": "none_observed",
+      "poll_interval_seconds": 300,
+      "redistribution_license": "unverified",
+      "quality": "provisional",
+      "stations": [
+        "bl-centar",
+        "bl-borik",
+        "bl-paprikovac"
+      ]
+    },
+    {
+      "id": "rhmz-reports",
+      "type": "official_reports",
+      "url": "https://www.rhmzrs.com/download/2100",
+      "status": "public_report_2024_observed",
+      "stations": [
+        "bl-lazarevo",
+        "bl-centar",
+        "bl-borik",
+        "bl-paprikovac"
+      ]
+    },
+    {
+      "id": "openaq-eea-lazarevo",
+      "type": "api",
+      "url": "https://explore.openaq.org/locations/6482140",
+      "docs": "https://docs.openaq.org/api",
+      "api_location_id": 6482140,
+      "authentication": "API key",
+      "status": "catalogued_not_live_tested",
+      "stations": [
+        "bl-lazarevo"
+      ]
+    },
+    {
+      "id": "eea-download",
+      "type": "archive_api",
+      "url": "https://www.eea.europa.eu/en/datahub/datahubitem-view/778ef9f5-6293-4846-badd-56a29c70880d",
+      "status": "catalogued_not_tested"
+    },
+    {
+      "id": "citizen-borik",
+      "type": "citizen_sensor",
+      "url": "https://aqicn.org/station/@84268/bs/",
+      "archive": "https://archive.sensor.community/",
+      "status": "catalogued_not_tested",
+      "quality": "unverified_citizen_sensor"
+    },
+    {
+      "id": "eko-toplane-stack",
+      "type": "future_emissions_feed",
+      "url": null,
+      "status": "planned_reported_2026-12-29_public_feed_not_confirmed",
+      "announcement": "https://www.glassrpske.com/cir/novosti/banjaluka/eko-toplane-uvode-stalno-mjerenje-cestica-nakon-nabavke-opreme/668902"
+    }
+  ],
+  "stations": [
+    {
+      "id": "bl-borik",
+      "name": "Borik",
+      "source_name": "Борик",
+      "lat": 44.770505,
+      "lon": 17.215249,
+      "network": "municipal"
+    },
+    {
+      "id": "bl-centar",
+      "name": "Centar",
+      "source_name": "Центар",
+      "lat": 44.771781,
+      "lon": 17.189285,
+      "network": "municipal"
+    },
+    {
+      "id": "bl-paprikovac",
+      "name": "Paprikovac",
+      "source_name": "Паприковац",
+      "lat": 44.780667,
+      "lon": 17.176994,
+      "network": "municipal"
+    },
+    {
+      "id": "bl-lazarevo",
+      "name": "Lazarevo",
+      "lat": 44.79804,
+      "lon": 17.20496,
+      "network": "republic"
+    }
+  ],
+  "coordinate_provenance": "https://rhmzrs.com/download/2461#page=7",
+  "reference_complex": {
+    "name": "Eko toplane",
+    "lat": 44.76815,
+    "lon": 17.21516,
+    "kind": "approximate_site_centroid_not_stack",
+    "provenance": "https://mapcarta.com/W1017794433"
+  }
+}

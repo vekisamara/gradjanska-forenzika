@@ -49,12 +49,16 @@ assert_grafana_loopback_only() {
     return 1
 }
 
-# Refuse to operate on an already exposed service; do not change its state.
-if systemctl is-active --quiet grafana-server; then
+# Refuse to operate on any already exposed Grafana process; do not change it.
+existing_grafana_listeners="$(grafana_listener_addresses)"
+if [[ -n "$existing_grafana_listeners" ]]; then
     assert_grafana_loopback_only || {
-        echo 'Active Grafana is not verified loopback-only; no installer changes made.' >&2
+        echo 'Existing Grafana listener is not verified loopback-only; no installer changes made.' >&2
         exit 1
     }
+elif systemctl is-active --quiet grafana-server; then
+    echo 'Grafana service is active but its listeners cannot be verified; no installer changes made.' >&2
+    exit 1
 fi
 
 if [[ -f "$PLUGIN_MANIFEST" ]]; then

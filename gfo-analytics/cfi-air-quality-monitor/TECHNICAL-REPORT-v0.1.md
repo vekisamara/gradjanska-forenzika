@@ -14,7 +14,7 @@ Date: 2026-12-29. This public report omits host identifiers, account names, addr
 
 ## Test results
 
-`python3 -m unittest discover -s tests -v`: **17 passed**. Coverage includes synthetic schema/period cases, NULL and zero, unchanged and corrected samples, malformed JSON/HTTP 429, `Retry-After` seconds and date forms, short/failed atomic writes, full archive verification, low disk, stale timestamps, daily manifest and station coverage, and DST ambiguity. Tests make no live network requests.
+`python3 -m unittest discover -s tests -v`: **18 passed**. Coverage includes synthetic schema/period cases, NULL and zero, unchanged and corrected samples, malformed JSON/HTTP 429, `Retry-After` seconds and date forms, short/failed atomic writes, full archive verification, low disk, stale timestamps, daily manifest and station coverage, DST ambiguity, and deployment path consistency. Tests make no live network requests.
 
 ## Acceptance status
 
@@ -25,17 +25,17 @@ Date: 2026-12-29. This public report omits host identifiers, account names, addr
 | A03 | PASS | Durable atomic RAW writes, acquisition metadata, daily manifest and whole-archive verifier implemented and covered by tests. Existing runtime archive verified before hardening. |
 | A04 | PASS | Sixteen synthetic unit tests pass; the suite does not use the public network. |
 | A05 | PASS | Repeated payloads retain separate acquisition links; changed payloads create preserved revisions. |
-| A06 | PARTIAL | Five-minute timer is active. Linger remains disabled; enabling it must be limited to an approved dedicated service account and requires administrator approval. |
-| A07 | PARTIAL | Earlier run recorded three successful actual GETs, including one timer cycle. The source's current timestamps did not advance during that observation. A new post-hardening scheduled cycle remains to be observed. |
+| A06 | PARTIAL | Five-minute collector and daily maintenance timers are enabled and active. Linger remains disabled; enabling it must be limited to an approved dedicated service account and requires administrator approval. |
+| A07 | PARTIAL | One post-hardening systemd cycle succeeded at 2026-12-29 20:27:37 UTC, returning three stations and nine period samples. Source current timestamps still read 21:05–21:06 local and trigger stale-source warnings. A subsequent post-hardening scheduled cycle remains to be observed. |
 | A08 | PASS | CLI/journal warnings cover low disk, stale acquisition/source data and failures/rate limits; daily manifest, coverage and whole-archive hash checks are implemented. No external notification channel is configured. |
 | A09 | PASS | No public port, firewall, network, power, Academy, Tutor, or unrelated system service change. |
 | A10 | PASS | Sanitized code/tests/docs remain on `dev/cfi-aqm-001`, PR #19 is open and updated by this work. |
 | A11 | NOT TESTED | 24-hour and seven-day coverage periods have not elapsed. |
 | A12 | NOT TESTED | Additional sources remain out of scope for this hardening task. |
 
-## Runtime data preservation
+## Runtime data preservation and post-upgrade check
 
-Before deployment of this hardening release, a private timestamped SQLite backup and RAW copy were made. The copied four blobs matched source SHA-256 hashes and the old verifier passed against the copied database. The pre-upgrade database had five acquisition rows, 18 sample revisions, 252 observations, 45 sample-acquisition links and five event rows. Do not remove, rewrite, or reinitialize existing data. Schema initialization adds only the source rate-limit control table; prior acquisition and sample rows are retained.
+Before deployment of this hardening release, a private timestamped SQLite backup and RAW copy were made. The copied four blobs matched source SHA-256 hashes and the old verifier passed against the copied database. The pre-upgrade database had five acquisition rows, 18 sample revisions, 252 observations, 45 sample-acquisition links and five event rows. After upgrade, it has six acquisition rows and the same 18 sample revisions; all four RAW blobs remain verified. The manually generated daily manifest covers the five attempts recorded when it was created and four RAW blobs; the daily timer will refresh it after the next UTC day boundary. No existing data was removed or rewritten. Schema initialization adds only the source rate-limit control table.
 
 ## Administrator action required for unattended startup
 

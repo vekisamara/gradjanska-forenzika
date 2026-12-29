@@ -117,6 +117,15 @@ class CollectorTests(unittest.TestCase):
         import datetime as dt
         now=dt.datetime(2026,12,29,20,0,tzinfo=dt.timezone.utc)
         self.assertEqual(retry_after_seconds({"Retry-After":"Tue, 29 Dec 2026 20:30:00 GMT"},now),1800)
+    def test_systemd_exec_paths_match_documented_checkout_layout(self):
+        project=Path(__file__).parents[1]
+        expected="%h/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py"
+        service=(project/"deploy/cfi-aqm-collect.service").read_text()
+        daily=(project/"deploy/cfi-aqm-daily.service").read_text()
+        guide=(project/"DEPLOYMENT-v0.1.md").read_text()
+        self.assertIn(expected,service); self.assertIn(expected,daily)
+        self.assertIn("~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor",guide)
+        self.assertIn("~/.local/lib/cfi-aqm/.venv/bin/python",guide)
     def test_dst_ambiguous_and_nonexistent_times_do_not_get_fake_utc(self):
         self.assertEqual(classify_local_time("25-10-2026 02:30:00")["status"],"ambiguous_local_time")
         self.assertEqual(classify_local_time("29-03-2026 02:30:00")["status"],"nonexistent_local_time")

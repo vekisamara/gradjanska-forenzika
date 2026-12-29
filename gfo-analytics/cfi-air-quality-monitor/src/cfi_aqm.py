@@ -158,6 +158,14 @@ def status(db: Path):
     if latest:
         age=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(latest)).total_seconds()
         if age > 900: warnings.append("stale_success_over_15_minutes")
+    for station_id, periods in newest.items():
+        current=periods.get("current",{}).get("source_time")
+        classified=classify_local_time(current) if current else {"status":"unparsed","utc":None}
+        if classified["utc"]:
+            age=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(classified["utc"])).total_seconds()
+            if age > 900: warnings.append(f"stale_current_measurement_over_15_minutes:{station_id}")
+        elif current:
+            warnings.append(f"current_measurement_time_{classified['status']}:{station_id}")
     return {"attempts":attempts[0] or 0,"successes":attempts[1] or 0,"failures":attempts[2] or 0,"latest_success_utc":latest,"latest_by_station_period":newest,"warnings":warnings}
 
 def export_csv(db: Path, out: Path):

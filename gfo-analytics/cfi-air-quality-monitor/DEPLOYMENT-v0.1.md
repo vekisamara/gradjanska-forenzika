@@ -30,7 +30,7 @@ journalctl --user -u cfi-aqm-collect.service --since today
 ~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/src/cfi_aqm.py --data ~/.local/share/cfi-aqm export ~/.local/share/cfi-aqm/export.csv
 ```
 
-SQLite is the acquisition ledger. `raw/` contains immutable response blobs; verify reports each distinct referenced blob. `acquisition` contains attempts, including errors and repeated identical responses. `sample_revision` preserves changed source content as a new revision. Source timestamps remain raw strings because the endpoint does not provide an explicit UTC offset; do not treat request time as measurement time. Unknown units remain null. The city source's redistribution licence is unverified, so keep runtime data private.
+SQLite is the acquisition ledger. `raw/` contains immutable response blobs; verify reports each distinct referenced blob. `acquisition` contains attempts, including errors and repeated identical responses. `sample_revision` preserves changed source content as a new revision. Source timestamps remain raw strings because the endpoint does not provide an explicit UTC offset; do not treat request time as measurement time. Status reports stale current source timestamps separately from successful retrieval time. Unknown units remain null. The city source's redistribution licence is unverified, so keep runtime data private.
 
 ## Rollback
 

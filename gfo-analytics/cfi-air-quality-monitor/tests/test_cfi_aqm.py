@@ -75,5 +75,10 @@ class CollectorTests(unittest.TestCase):
         self.assertIn("disk full",result["error"])
         import sqlite3
         c=sqlite3.connect(self.root/"db.sqlite"); self.assertEqual(c.execute("select count(*) from acquisition").fetchone()[0],1); c.close()
+    def test_status_warns_for_old_source_measurement(self):
+        from src.cfi_aqm import status
+        collect(self.root,self.root/"db.sqlite",opener=Mock(return_value=Response(self.body)))
+        result=status(self.root/"db.sqlite")
+        self.assertTrue(any(x.startswith("stale_current_measurement_over_15_minutes:") for x in result["warnings"]))
 
 if __name__=="__main__": unittest.main()

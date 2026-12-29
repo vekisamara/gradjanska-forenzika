@@ -17,11 +17,11 @@ Date: 2026-12-29. This report excludes hostnames, addresses, usernames, access p
 | A01 | PASS | Owner authorized the dedicated second HP laptop; private preflight confirmed Linux, resources, synchronized clock and outbound HTTPS. |
 | A02 | PASS | Live HTTPS GET returned HTTP 200, `ok=true`, Borik/Centar/Paprikovac and 3 × 14 cells. Observed times retained as source text; licence/reuse terms remain unverified. |
 | A03 | PASS | Implemented content-addressed RAW and SHA-256 post-write verifier, UTC attempt metadata and append-only event records. Unit tamper test passes. |
-| A04 | PARTIAL | Synthetic tests cover periods, Cyrillic, NULL/zero, schema, duplicate/correction, JSON and HTTP errors, hashes. DST ambiguity/nonexistent local times and IO write failure are tested. |
+| A04 | PASS | Nine synthetic tests cover periods, Cyrillic, NULL/zero, schema, duplicate/correction, JSON and HTTP errors, write failure, hash integrity, DST and stale source timestamp reporting. |
 | A05 | PASS | Repeated payload creates separate acquisition links without duplicate normalized revisions; changed payload creates a preserved revision. |
-| A06 | PARTIAL | Five-minute user timer is defined; actual scheduler execution and lingering remain to verify/enable. |
-| A07 | NOT TESTED | No scheduled cycles have run yet. |
-| A08 | PARTIAL | CLI status, CSV export, logs via journal and hash verifier implemented. Stale-data and disk-capacity alerts are not implemented. |
+| A06 | PARTIAL | Five-minute user timer enabled and one scheduler run succeeded. User lingering is disabled and needs authorized administrator action for collection after logout/reboot. |
+| A07 | PARTIAL | Three successful actual HTTP cycles observed (two manual, one systemd timer); each returned 3 stations × 3 periods. The timer run was 2026-12-29 20:12:49 UTC. Current source timestamps were 21:05–21:06 local, unchanged across the observed cycles, so new measurement freshness is not established. |
+| A08 | PARTIAL | CLI status, CSV export, journal logs and hash verifier implemented; stale current source timestamps are flagged. Disk-capacity alerting is not implemented. |
 | A09 | PASS | No public port or existing service changed. Project units are user-scoped. |
 | A10 | IN PROGRESS | Sanitized code, tests and docs prepared on `dev/cfi-aqm-001`; push and PR pending. |
 | A11 | NOT TESTED | Requires 24-hour and seven-day observation. |
@@ -29,7 +29,7 @@ Date: 2026-12-29. This report excludes hostnames, addresses, usernames, access p
 
 ## Test evidence
 
-`python3 -m unittest discover -s tests -v`: 8 tests passed. These tests use only the synthetic fixture and mocks; no network calls are made by the unit suite.
+`python3 -m unittest discover -s tests -v`: 9 tests passed. These tests use only the synthetic fixture and mocks; no network calls are made by the unit suite.
 
 ## Operational follow-up
 

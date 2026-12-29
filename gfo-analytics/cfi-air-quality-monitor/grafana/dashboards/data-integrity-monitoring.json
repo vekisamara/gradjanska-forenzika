@@ -1,0 +1,231 @@
+{
+  "uid": "cfi-aqm-integrity",
+  "title": "Data Integrity & Monitoring",
+  "description": "The monitor_status panel is refreshed every five minutes. Endpoint success, source-measurement age, RAW integrity and disk capacity are distinct signals.",
+  "tags": [
+    "cfi-aqm"
+  ],
+  "timezone": "Europe/Sarajevo",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Acquisition, RAW integrity and disk status (last analytics sync)",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT key, value FROM monitor_status ORDER BY key",
+          "queryText": "SELECT key, value FROM monitor_status ORDER BY key",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Latest measurement age (ambiguous/nonexistent times stay unknown)",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT station_id, source_time_raw, source_time_status, source_time_utc, first_seen_utc,\n CASE WHEN source_time_status!='unambiguous_local_time' THEN 'unknown'\n      WHEN julianday('now')-julianday(source_time_utc)>0.0104167 THEN 'stale > 15m'\n      ELSE 'within 15m' END AS freshness\nFROM sample_revision WHERE period='current'\n AND sample_id IN (SELECT max(sample_id) FROM sample_revision WHERE period='current' GROUP BY station_id)\nORDER BY station_id",
+          "queryText": "SELECT station_id, source_time_raw, source_time_status, source_time_utc, first_seen_utc,\n CASE WHEN source_time_status!='unambiguous_local_time' THEN 'unknown'\n      WHEN julianday('now')-julianday(source_time_utc)>0.0104167 THEN 'stale > 15m'\n      ELSE 'within 15m' END AS freshness\nFROM sample_revision WHERE period='current'\n AND sample_id IN (SELECT max(sample_id) FROM sample_revision WHERE period='current' GROUP BY station_id)\nORDER BY station_id",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Repeated acquisition links (same revision observed more than once)",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT sample_id, station_id, period, source_time_raw, count(*) AS acquisitions\nFROM sample_revision JOIN sample_acquisition USING(sample_id)\nGROUP BY sample_id HAVING count(*)>1 ORDER BY acquisitions DESC",
+          "queryText": "SELECT sample_id, station_id, period, source_time_raw, count(*) AS acquisitions\nFROM sample_revision JOIN sample_acquisition USING(sample_id)\nGROUP BY sample_id HAVING count(*)>1 ORDER BY acquisitions DESC",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Current values",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT r.station_id, r.period, r.source_time_raw, r.first_seen_utc,\n o.field, o.raw_value, o.numeric_value, o.unit, r.payload_digest, r.sample_id\nFROM sample_revision r JOIN observation o USING(sample_id)\nWHERE r.station_id IN (${station:sqlstring}) AND r.period='current'\nORDER BY r.station_id, o.field",
+          "queryText": "SELECT r.station_id, r.period, r.source_time_raw, r.first_seen_utc,\n o.field, o.raw_value, o.numeric_value, o.unit, r.payload_digest, r.sample_id\nFROM sample_revision r JOIN observation o USING(sample_id)\nWHERE r.station_id IN (${station:sqlstring}) AND r.period='current'\nORDER BY r.station_id, o.field",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Collector and RAW integrity checks run on source host (not present in analytics copy)",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "A stale or missing source timestamp is marked separately from endpoint availability. RAW integrity is recomputed during each sync. Check the original collector CLI for failure details; those private strings are omitted here."
+      }
+    },
+    {
+      "id": 6,
+      "title": "Observed coverage by station and source period (not expected-slot completeness)",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT station_id, period, count(*) AS unique_revisions,\n count(DISTINCT source_time_raw) AS distinct_source_labels,\n min(first_seen_utc) AS first_discovery_utc, max(first_seen_utc) AS latest_discovery_utc\nFROM sample_revision GROUP BY station_id,period ORDER BY station_id,period",
+          "queryText": "SELECT station_id, period, count(*) AS unique_revisions,\n count(DISTINCT source_time_raw) AS distinct_source_labels,\n min(first_seen_utc) AS first_discovery_utc, max(first_seen_utc) AS latest_discovery_utc\nFROM sample_revision GROUP BY station_id,period ORDER BY station_id,period",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "station",
+        "label": "Station",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "cfi-aqm-sqlite"
+        },
+        "query": "SELECT DISTINCT station_id FROM sample_revision ORDER BY station_id",
+        "refresh": 1,
+        "includeAll": true,
+        "multi": true,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "definition": "SELECT DISTINCT station_id FROM sample_revision ORDER BY station_id"
+      }
+    ]
+  }
+}

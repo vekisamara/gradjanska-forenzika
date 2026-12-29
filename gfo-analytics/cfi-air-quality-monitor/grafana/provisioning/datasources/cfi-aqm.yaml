@@ -1,0 +1,10 @@
+apiVersion: 1
+datasources:
+  - name: CFI AQM Analytics
+    uid: cfi-aqm-sqlite
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      path: file:/var/lib/cfi-aqm-analytics/analytics.sqlite3?mode=ro&_pragma=query_only(1)

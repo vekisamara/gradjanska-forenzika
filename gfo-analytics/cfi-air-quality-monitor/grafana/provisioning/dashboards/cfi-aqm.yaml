@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: CFI AQM
+    orgId: 1
+    folder: CFI Air Quality
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /etc/grafana/provisioned-dashboards/cfi-aqm

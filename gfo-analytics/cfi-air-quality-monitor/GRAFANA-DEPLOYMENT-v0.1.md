@@ -10,8 +10,8 @@ Make an isolated deployment checkout on the HP laptop (do not reuse the collecto
 
 ```sh
 git clone --single-branch --branch dev/cfi-aqm-grafana-001 \
-  https://github.com/vekisamara/gradjanska-forenzika.git "$HOME/cfi-aqm-grafana-deploy"
-cd "$HOME/cfi-aqm-grafana-deploy"
+  https://github.com/vekisamara/gradjanska-forenzika.git /tmp/cfi-aqm-grafana-deploy
+cd /tmp/cfi-aqm-grafana-deploy
 ```
 
 Then run the installer as the computer administrator:
@@ -26,7 +26,7 @@ Before installation, first capture the existing collector state and run this str
 df -h /home
 free -h
 sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user list-timers --all
-sudo -u cfi-aqm /usr/bin/python3 "$HOME/cfi-aqm-grafana-deploy/gfo-analytics/cfi-air-quality-monitor/deploy/preflight_readonly.py" --data /home/cfi-aqm/.local/share/cfi-aqm
+sudo -u cfi-aqm /usr/bin/python3 "$PWD/gfo-analytics/cfi-air-quality-monitor/deploy/preflight_readonly.py" --data /home/cfi-aqm/.local/share/cfi-aqm
 ```
 
 The preflight prints aggregate counts, integrity status and free space only. It opens SQLite with `mode=ro`, never changes the journal mode, and hashes the RAW archive without publishing its content. Stop and investigate if `ok` is false; retain the output privately until sanitized.

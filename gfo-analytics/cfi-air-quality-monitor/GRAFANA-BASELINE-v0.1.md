@@ -21,7 +21,7 @@ The source only exposes `current`, `previous_hour` and `previous_day` samples in
 
 ## Acceptance checks
 
-- Automated suite: 23 tests pass in the prepared checkout; includes atomic analytics publication, source read-only behavior, private-column omission, lineage retention, archive check, and DST handling.
+- Automated suite: 24 tests pass in the prepared checkout; includes atomic analytics publication, source read-only behavior, private-column omission, lineage retention, archive check, and DST handling.
 - JSON files parse and the admin shell script passes `bash -n`.
 - Not yet host-verified: package/plugin availability, Grafana service state, live station values, live timer execution, SSH tunnel from the Debian workstation, CSV export, dashboard query execution, or isolation under the installed Grafana UID. These require the owner to run the documented admin step first.
 

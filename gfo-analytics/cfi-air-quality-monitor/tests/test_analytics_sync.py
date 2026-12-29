@@ -10,6 +10,10 @@ SCRIPT = Path(__file__).parents[1] / "deploy" / "sync_analytics.py"
 spec = importlib.util.spec_from_file_location("sync_analytics", SCRIPT)
 syncmod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(syncmod)
+PREFLIGHT_SCRIPT = SCRIPT.with_name("preflight_readonly.py")
+preflight_spec = importlib.util.spec_from_file_location("preflight_readonly", PREFLIGHT_SCRIPT)
+preflight = importlib.util.module_from_spec(preflight_spec)
+preflight_spec.loader.exec_module(preflight)
 
 
 class AnalyticsSyncTests(unittest.TestCase):
@@ -60,6 +64,30 @@ class AnalyticsSyncTests(unittest.TestCase):
     def test_dst_ambiguity_and_nonexistent_times_are_not_invented(self):
         self.assertEqual(syncmod.classify_source_time("25-10-2026 02:30:00"), (None, "ambiguous_local_time"))
         self.assertEqual(syncmod.classify_source_time("29-03-2026 02:30:00"), (None, "nonexistent_local_time"))
+
+    def test_readonly_preflight_checks_archive_without_mutating_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            raw = b'{"ok":true}'
+            import hashlib
+            digest = hashlib.sha256(raw).hexdigest()
+            path = data / "raw" / digest[:2] / (digest + ".json")
+            path.parent.mkdir(parents=True)
+            path.write_bytes(raw)
+            source = data / "aqm.sqlite3"
+            c = sqlite3.connect(source)
+            c.executescript("""
+            CREATE TABLE acquisition(acquisition_id TEXT,validation_status TEXT,completed_at_utc TEXT,sha256 TEXT,raw_path TEXT);
+            CREATE TABLE sample_revision(station_id TEXT);
+            """)
+            c.execute("INSERT INTO acquisition VALUES(?,?,?,?,?)", ("a", "valid", "2026-12-29T10:00:00Z", digest, str(path.relative_to(data))))
+            c.execute("INSERT INTO sample_revision VALUES('bl-borik')")
+            c.commit(); c.close()
+            before = source.stat().st_mtime_ns
+            result = preflight.inspect(data)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["raw_files_checked"], 1)
+            self.assertEqual(source.stat().st_mtime_ns, before)
 
 
 if __name__ == "__main__":

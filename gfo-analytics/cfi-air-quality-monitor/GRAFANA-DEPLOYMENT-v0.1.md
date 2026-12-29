@@ -20,6 +20,17 @@ Then run the installer as the computer administrator:
 sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-install.sh "$PWD/gfo-analytics/cfi-air-quality-monitor"
 ```
 
+Before installation, first capture the existing collector state and run this strictly read-only source/archive check as `cfi-aqm`:
+
+```sh
+df -h /home
+free -h
+sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user list-timers --all
+sudo -u cfi-aqm /usr/bin/python3 "$HOME/cfi-aqm-grafana-deploy/gfo-analytics/cfi-air-quality-monitor/deploy/preflight_readonly.py" --data /home/cfi-aqm/.local/share/cfi-aqm
+```
+
+The preflight prints aggregate counts, integrity status and free space only. It opens SQLite with `mode=ro`, never changes the journal mode, and hashes the RAW archive without publishing its content. Stop and investigate if `ok` is false; retain the output privately until sanitized.
+
 The script installs Grafana OSS from Grafana Labs' signed stable APT repository, installs `frser-sqlite-datasource`, provisions dashboards/data source, and starts only the new analytics timer and `grafana-server`. It does not grant sudo to `cfi-aqm`. Review the script and verify these conditions after it finishes:
 
 ```sh

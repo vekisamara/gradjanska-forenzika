@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect municipal air quality JSON every five minutes
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=cfi-aqm-collect.service
+
+[Install]
+WantedBy=timers.target

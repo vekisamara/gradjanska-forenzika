@@ -1,0 +1,9 @@
+[project]
+name = "cfi-aqm"
+version = "0.1.0"
+description = "Local, provenance-preserving collector for Banja Luka public air quality JSON"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.unittest]
+start-directory = "tests"

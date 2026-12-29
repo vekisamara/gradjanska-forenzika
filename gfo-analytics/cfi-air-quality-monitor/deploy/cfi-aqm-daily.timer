@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily CFI-AQM manifest, coverage and integrity report
+
+[Timer]
+OnCalendar=*-*-* 00:15:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=cfi-aqm-daily.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=CFI Air Quality Monitor one-shot collection
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/cfi-aqm/.venv/bin/python %h/.local/lib/cfi-aqm/src/cfi_aqm.py --data %h/.local/share/cfi-aqm collect
+TimeoutStartSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.local/share/cfi-aqm
+UMask=0077

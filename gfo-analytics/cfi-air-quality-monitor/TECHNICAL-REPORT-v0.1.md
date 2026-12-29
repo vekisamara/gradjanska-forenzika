@@ -26,7 +26,7 @@ Date: 2026-12-29. This public report omits host identifiers, account names, addr
 | A04 | PASS | Sixteen synthetic unit tests pass; the suite does not use the public network. |
 | A05 | PASS | Repeated payloads retain separate acquisition links; changed payloads create preserved revisions. |
 | A06 | PARTIAL | The dedicated service account exists and `Linger=yes` is confirmed. Collector/data migration to that account and the no-login-session timer test remain pending administrator file access; the current timers remain active under the prior user account. |
-| A07 | PARTIAL | Twelve total actual acquisitions have succeeded, including seven since hardening and repeated timer-triggered cycles. Each valid cycle returns three stations and nine period records. Current source timestamps remain 21:05–21:06 local and are correctly flagged stale. |
+| A07 | PARTIAL | At 20:55 UTC, 12 total actual acquisitions had succeeded, including seven since hardening and repeated timer-triggered cycles. Each valid cycle returned three stations and nine period records. Current source timestamps remained 21:05–21:06 local and were correctly flagged stale. |
 | A08 | PASS | CLI/journal warnings cover low disk, stale acquisition/source data and failures/rate limits; daily manifest, coverage and whole-archive hash checks are implemented. No external notification channel is configured. |
 | A09 | PASS | No public port, firewall, network, power, Academy, Tutor, or unrelated system service change. |
 | A10 | PASS | Sanitized code/tests/docs remain on `dev/cfi-aqm-001`, PR #19 is open and updated by this work. |

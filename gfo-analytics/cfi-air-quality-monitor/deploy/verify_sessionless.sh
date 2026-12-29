@@ -31,20 +31,22 @@ before="$(as_account systemctl --user show cfi-aqm-collect.timer -p LastTriggerU
 [[ "$(as_account systemctl --user is-active cfi-aqm-collect.timer)" == "active" ]] || { echo "FAIL: collector timer is not active" >&2; exit 1; }
 check_no_login_session
 start_epoch="$(date -u +%s)"
+start_utc="$(date -u +%FT%TZ)"
 sleep 330
 check_no_login_session
+end_utc="$(date -u +%FT%TZ)"
 after="$(as_account systemctl --user show cfi-aqm-collect.timer -p LastTriggerUSec --value)"
 [[ -n "$after" && "$after" != "$before" ]] || { echo "FAIL: timer did not trigger during the observation interval" >&2; exit 1; }
 status_file="$(mktemp)"
 trap 'rm -f "$status_file"' EXIT
 as_account "$TARGET_HOME/.local/lib/cfi-aqm/.venv/bin/python" "$PROJECT/src/cfi_aqm.py" --data "$DATA" status > "$status_file"
-python3 - "$start_epoch" "$status_file" <<'PY'
+python3 - "$start_epoch" "$start_utc" "$end_utc" "$status_file" <<'PY'
 import datetime as dt, json, sys
-start=int(sys.argv[1]); data=json.load(open(sys.argv[2],encoding="utf-8"))
+start=int(sys.argv[1]); data=json.load(open(sys.argv[4],encoding="utf-8"))
 latest=dt.datetime.fromisoformat(data["latest_success_utc"]).timestamp()
 if latest<=start:
     raise SystemExit("FAIL: no successful acquisition occurred after the sessionless interval began")
-print(json.dumps({"result":"PASS","latest_success_utc":data["latest_success_utc"],"warnings":data["warnings"]},indent=2))
+print(json.dumps({"result":"PASS","sessionless_interval_start_utc":sys.argv[2],"sessionless_interval_end_utc":sys.argv[3],"latest_success_utc":data["latest_success_utc"],"warnings":data["warnings"]},indent=2))
 PY
 check_no_login_session
 echo "PASS: timer advanced and a successful acquisition completed with no interactive service-account login session."

@@ -104,4 +104,14 @@ Keep `~/.local/share/cfi-aqm` (RAW archive, SQLite, manifests, coverage reports,
 
 ## Follow-up
 
-Review coverage and source freshness after 24 hours and seven days. These periods cannot be claimed complete at installation time. No additional sources, PostgreSQL, or Grafana are part of P0.
+Start the follow-up clock at the first verified timer acquisition under the dedicated account while it has no interactive login session. At +24 hours and +7 days, run:
+
+```sh
+~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py --data ~/.local/share/cfi-aqm status
+~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py --data ~/.local/share/cfi-aqm verify
+~/.local/lib/cfi-aqm/.venv/bin/python ~/.local/lib/cfi-aqm/gfo-analytics/cfi-air-quality-monitor/src/cfi_aqm.py --data ~/.local/share/cfi-aqm coverage
+systemctl --user list-timers --all
+journalctl --user -u cfi-aqm-collect.service --since '24 hours ago'
+```
+
+Record the interval in UTC, successful/failed attempts, timer gaps, full RAW verifier result, daily manifest hashes for every completed UTC date, station/period acquisition links, distinct source timestamps, stale warnings and disk free space. Five-minute cadence yields 288 expected triggers per complete day (2016 per seven complete days); compare actual runs with those expectations and note migration/maintenance downtime. These reviews remain NOT TESTED until the periods have elapsed. No additional sources, PostgreSQL, or Grafana are part of P0.

@@ -40,3 +40,7 @@ Before deployment of this hardening release, a private timestamped SQLite backup
 ## Administrator migration and sessionless verification
 
 The administrator reports that the dedicated account was provisioned, `Linger=yes` is set, 17 acquisitions succeeded, and 13/13 RAW blobs verified. This execution identity cannot access the protected service-account home or user bus and has no noninteractive sudo access. `deploy/verify_migration.py` performs a read-only old/new SQLite row-preservation and RAW SHA-256 subset comparison. `deploy/verify_sessionless.sh` checks that the timer advances and a successful acquisition completes during a six-minute period with no interactive service-account login session. Both helpers are covered by automated tests, but neither has yet been run against the production paths. No sudo rights were granted to the service account.
+
+## 24-hour and seven-day coverage review
+
+Start the clock after a verified timer acquisition under the dedicated account during a period with no interactive account session. At +24 hours and +7 days inspect the status, complete RAW verifier, user timer/journal, completed daily manifests, per-station/per-period acquisition links, distinct source timestamps, stale warnings and free disk. Five-minute cadence gives 288 planned timer firings per complete day and 2016 per seven complete days; actual counts must account for outages and maintenance. Both follow-up periods remain NOT TESTED.

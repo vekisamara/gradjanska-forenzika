@@ -1,0 +1,14 @@
+[Unit]
+Description=Publish sanitized read-only CFI AQM analytics snapshot
+After=default.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/cfi-aqm/sync_analytics.py --source %h/.local/share/cfi-aqm/aqm.sqlite3 --data %h/.local/share/cfi-aqm --target /var/lib/cfi-aqm-analytics/analytics.sqlite3
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths=%h/.local/share/cfi-aqm
+ReadWritePaths=/var/lib/cfi-aqm-analytics

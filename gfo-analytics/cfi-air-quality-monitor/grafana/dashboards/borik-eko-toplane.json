@@ -1,0 +1,105 @@
+{
+  "uid": "cfi-aqm-borik",
+  "title": "Borik / Eko toplane",
+  "description": "Wind unit and direction convention are not validated. No wind rose or source attribution is shown.",
+  "tags": [
+    "cfi-aqm"
+  ],
+  "timezone": "Europe/Sarajevo",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Borik current parameters — units only where source contract confirms",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT r.station_id, r.period, r.source_time_raw, r.first_seen_utc,\n o.field, o.raw_value, o.numeric_value, o.unit, r.payload_digest, r.sample_id\nFROM sample_revision r JOIN observation o USING(sample_id)\nWHERE r.station_id='bl-borik' AND r.period='current'\nORDER BY r.station_id, o.field",
+          "table": "",
+          "timeColumn": ""
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Borik / comparison stations: PM and confirmed gases",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT a.completed_at_utc AS observed_at_utc, r.station_id || ' ' || o.field AS metric,\n o.numeric_value AS value, r.source_time_raw\nFROM acquisition a JOIN sample_acquisition sa USING(acquisition_id)\nJOIN sample_revision r USING(sample_id) JOIN observation o USING(sample_id)\nWHERE a.validation_status='valid' AND r.period='current' AND r.station_id IN ($station)\n AND o.field IN ('PM2.5','PM10','NO2','SO2','O3')\n AND a.completed_at_utc >= datetime(${__from}/1000,'unixepoch')\n AND a.completed_at_utc <= datetime(${__to}/1000,'unixepoch')\nORDER BY a.completed_at_utc",
+          "table": "",
+          "timeColumn": "observed_at_utc"
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "station",
+        "type": "query",
+        "label": "Stanica",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "cfi-aqm-sqlite"
+        },
+        "query": "SELECT DISTINCT station_id FROM sample_revision ORDER BY station_id",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "refresh": 2
+      }
+    ]
+  }
+}

@@ -1,12 +1,97 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run as an administrator on the target host after reviewing every path.
-# This does not stop or modify any collector unit, source DB, RAW file, SSH,
-# firewall, or network configuration.
+# Run as administrator on the target host. Never stops or changes collector units.
 PROJECT_DIR="${1:?usage: sudo bash grafana-admin-install.sh /path/to/cfi-air-quality-monitor}"
+SERVICE_USER=cfi-aqm
+SERVICE_UID="$(id -u "$SERVICE_USER")"
+RUNTIME_DIR="/run/user/$SERVICE_UID"
+BUS_SOCKET="$RUNTIME_DIR/bus"
+PLUGIN_ID=frser-sqlite-datasource
+PLUGIN_VERSION=4.1.3
+PLUGIN_URL="https://github.com/fr-ser/grafana-sqlite-datasource/releases/download/v${PLUGIN_VERSION}/frser-sqlite-datasource-${PLUGIN_VERSION}.zip"
+PLUGIN_DIR="/var/lib/grafana/plugins/$PLUGIN_ID"
+PLUGIN_MANIFEST="$PLUGIN_DIR/plugin.json"
+STATE_DIR=/var/lib/cfi-aqm-grafana-p1
+
 test -f "$PROJECT_DIR/deploy/sync_analytics.py"
+test -f "$PROJECT_DIR/deploy/preflight_readonly.py"
 test -f "$PROJECT_DIR/grafana/provisioning/datasources/cfi-aqm.yaml"
+test -S "$BUS_SOCKET" || { echo "Missing user manager bus at $BUS_SOCKET; stop without changing collector state." >&2; exit 1; }
+
+run_cfi_systemctl() {
+    sudo -u "$SERVICE_USER" env "XDG_RUNTIME_DIR=$RUNTIME_DIR" \
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=$BUS_SOCKET" systemctl --user "$@"
+}
+
+grafana_listener_addresses() {
+    ss -H -ltnp | awk '/grafana/ {print $4}' | sort -u
+}
+
+assert_grafana_loopback_only() {
+    local attempt addresses address found_http
+    for attempt in {1..20}; do
+        addresses="$(grafana_listener_addresses)"
+        if [[ -n "$addresses" ]]; then
+            found_http=false
+            while IFS= read -r address; do
+                [[ "$address" == 127.0.0.1:* ]] || {
+                    echo "Grafana listener is not loopback-only: $address" >&2
+                    return 1
+                }
+                [[ "$address" == 127.0.0.1:3000 ]] && found_http=true
+            done <<< "$addresses"
+            [[ "$found_http" == true ]] && return 0
+        fi
+        sleep 1
+    done
+    echo 'Could not verify a Grafana listener on 127.0.0.1:3000.' >&2
+    return 1
+}
+
+# Refuse to operate on an already exposed service; do not change its state.
+if systemctl is-active --quiet grafana-server; then
+    assert_grafana_loopback_only || {
+        echo 'Active Grafana is not verified loopback-only; no installer changes made.' >&2
+        exit 1
+    }
+fi
+
+if [[ -f "$PLUGIN_MANIFEST" ]]; then
+    installed_version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["info"]["version"])' "$PLUGIN_MANIFEST")"
+    [[ "$installed_version" == "$PLUGIN_VERSION" ]] || {
+        echo "Found $PLUGIN_ID $installed_version; expected pinned $PLUGIN_VERSION. Resolve that installation before continuing." >&2
+        exit 1
+    }
+elif [[ -e "$PLUGIN_DIR" ]]; then
+    echo "Incomplete or unmanaged plugin directory exists at $PLUGIN_DIR; refusing to overwrite it." >&2
+    exit 1
+fi
+EXPECTED_REPO='deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main'
+if [[ -f /etc/apt/sources.list.d/grafana.list ]] && ! grep -Fxq "$EXPECTED_REPO" /etc/apt/sources.list.d/grafana.list; then
+    echo 'Existing Grafana APT source differs; refusing to overwrite it.' >&2
+    exit 1
+fi
+
+install -d -o root -g root -m 0700 "$STATE_DIR"
+if [[ ! -e "$STATE_DIR/grafana-ini-state-recorded" ]]; then
+    if [[ -e /etc/grafana/grafana.ini ]]; then
+        cp -a /etc/grafana/grafana.ini "$STATE_DIR/grafana.ini.before-cfi-aqm"
+        : > "$STATE_DIR/grafana-ini-existed"
+    else
+        : > "$STATE_DIR/grafana-ini-was-absent"
+    fi
+    : > "$STATE_DIR/grafana-ini-state-recorded"
+fi
+
+# The package post-install can start Grafana. Install this override before APT.
+install -d -o root -g root -m 0755 /etc/systemd/system/grafana-server.service.d
+cat > /etc/systemd/system/grafana-server.service.d/10-cfi-aqm-loopback.conf <<'EOF'
+[Service]
+Environment="GF_SERVER_HTTP_ADDR=127.0.0.1"
+EOF
+chmod 0644 /etc/systemd/system/grafana-server.service.d/10-cfi-aqm-loopback.conf
+systemctl daemon-reload
 
 install -d -o root -g root -m 0755 /usr/local/lib/cfi-aqm
 install -o root -g root -m 0644 "$PROJECT_DIR/deploy/sync_analytics.py" /usr/local/lib/cfi-aqm/sync_analytics.py
@@ -14,18 +99,42 @@ install -o root -g root -m 0644 "$PROJECT_DIR/deploy/sync_analytics.py" /usr/loc
 apt-get update
 apt-get install -y apt-transport-https wget gnupg
 install -d -o root -g root -m 0755 /etc/apt/keyrings
-wget -qO /etc/apt/keyrings/grafana.asc https://apt.grafana.com/gpg-full.key
-chmod 0644 /etc/apt/keyrings/grafana.asc
-printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main' > /etc/apt/sources.list.d/grafana.list
-apt-get update
-apt-get install -y grafana
-if ! grafana-cli plugins ls | grep -q frser-sqlite-datasource; then
-    grafana-cli plugins install frser-sqlite-datasource
+if [[ ! -s /etc/apt/keyrings/grafana.asc ]]; then
+    wget -qO /etc/apt/keyrings/grafana.asc https://apt.grafana.com/gpg-full.key
+    chmod 0644 /etc/apt/keyrings/grafana.asc
+    : > "$STATE_DIR/grafana-key-created-by-cfi-aqm-p1"
 fi
+if [[ ! -e /etc/apt/sources.list.d/grafana.list ]]; then
+    printf '%s\n' "$EXPECTED_REPO" > /etc/apt/sources.list.d/grafana.list
+    : > "$STATE_DIR/grafana-repo-created-by-cfi-aqm-p1"
+fi
+apt-get update
+if ! dpkg-query -W -f='${Status}' grafana 2>/dev/null | grep -q 'install ok installed'; then
+    : > "$STATE_DIR/grafana-package-installed-by-cfi-aqm-p1"
+fi
+apt-get install -y grafana
+systemctl restart grafana-server
+assert_grafana_loopback_only || {
+    systemctl stop grafana-server || true
+    exit 1
+}
 
-# Separate system group: cfi-aqm owns and updates analytics; Grafana can read.
+if [[ ! -f "$PLUGIN_MANIFEST" ]]; then
+    : > "$STATE_DIR/sqlite-plugin-installed-by-cfi-aqm-p1"
+    grafana-cli --pluginUrl "$PLUGIN_URL" plugins install "$PLUGIN_ID"
+fi
+installed_version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["info"]["version"])' "$PLUGIN_MANIFEST")"
+[[ "$installed_version" == "$PLUGIN_VERSION" ]] || {
+    echo "Plugin version verification failed: found $installed_version, expected $PLUGIN_VERSION." >&2
+    exit 1
+}
+
+# Grafana must already have its own group; refuse to change account memberships.
+id -Gn grafana | tr ' ' '\n' | grep -qx grafana || {
+    echo 'Grafana account is not already in its grafana group; refusing to modify account memberships.' >&2
+    exit 1
+}
 install -d -o cfi-aqm -g grafana -m 2750 /var/lib/cfi-aqm-analytics
-usermod -a -G grafana grafana
 install -d -o root -g grafana -m 0750 /etc/grafana/provisioned-dashboards/cfi-aqm
 install -o root -g grafana -m 0640 "$PROJECT_DIR/grafana/provisioning/datasources/cfi-aqm.yaml" /etc/grafana/provisioning/datasources/cfi-aqm.yaml
 install -o root -g grafana -m 0640 "$PROJECT_DIR/grafana/provisioning/dashboards/cfi-aqm.yaml" /etc/grafana/provisioning/dashboards/cfi-aqm.yaml
@@ -67,10 +176,15 @@ p.write_text('\n'.join(lines) + '\n')
 PY
 
 systemctl daemon-reload
-sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user daemon-reload
-sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user enable --now cfi-aqm-analytics-sync.timer
-sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user start cfi-aqm-analytics-sync.service
+run_cfi_systemctl daemon-reload
+run_cfi_systemctl enable --now cfi-aqm-analytics-sync.timer
+run_cfi_systemctl start cfi-aqm-analytics-sync.service
 systemctl enable --now grafana-server
 systemctl restart grafana-server
+assert_grafana_loopback_only || {
+    systemctl stop grafana-server || true
+    exit 1
+}
 
-echo 'Next: verify localhost listener, datasource, timer and initial admin login; immediately change the initial password in Grafana.'
+echo "Installed pinned $PLUGIN_ID $PLUGIN_VERSION. Grafana listener verified at 127.0.0.1:3000."
+echo 'Immediately change the initial Grafana admin password after first login.'

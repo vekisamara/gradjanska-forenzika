@@ -8,6 +8,8 @@
 - The collector keeps exclusive ownership of its source SQLite database and RAW archive.
 - A `cfi-aqm` user timer takes a consistent SQLite backup snapshot every five minutes and publishes a sanitized analytics SQLite file by atomic replacement.
 - Grafana's OS account can read only that analytics file through a separate `grafana` group. It cannot traverse the collector's private home or read its source DB/RAW archive.
+- A systemd drop-in sets `GF_SERVER_HTTP_ADDR=127.0.0.1` before APT can auto-start Grafana; the installer checks all Grafana listeners after package install and restart.
+- The SQLite plugin is locked to v4.1.3 in `grafana/plugins.lock`; installation verifies the plugin manifest version.
 - SQLite datasource is provisioned with `query_only(1)`, and plugin attach is explicitly disabled.
 - Original timestamp labels and payload digests remain available for lineage. A local timestamp receives a UTC value only when it has one unambiguous `Europe/Sarajevo` interpretation.
 
@@ -21,7 +23,7 @@ The source only exposes `current`, `previous_hour` and `previous_day` samples in
 
 ## Acceptance checks
 
-- Automated suite: 24 tests pass in the prepared checkout; includes atomic analytics publication, source read-only behavior, private-column omission, lineage retention, archive check, and DST handling.
+- Automated suite: 26 tests pass in the prepared checkout; includes atomic analytics publication, source read-only behavior, private-column omission, lineage retention, archive race handling, loopback/version guardrails, and DST handling.
 - JSON files parse and the admin shell script passes `bash -n`.
 - Not yet host-verified: package/plugin availability, Grafana service state, live station values, live timer execution, SSH tunnel from the Debian workstation, CSV export, dashboard query execution, or isolation under the installed Grafana UID. These require the owner to run the documented admin step first.
 

@@ -14,24 +14,30 @@ git clone --single-branch --branch dev/cfi-aqm-grafana-001 \
 cd /tmp/cfi-aqm-grafana-deploy
 ```
 
-Then run the installer as the computer administrator:
-
-```sh
-sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-install.sh "$PWD/gfo-analytics/cfi-air-quality-monitor"
-```
-
 Before installation, first capture the existing collector state and run this strictly read-only source/archive check as `cfi-aqm`:
 
 ```sh
 df -h /home
 free -h
-sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user list-timers --all
+SERVICE_UID="$(id -u cfi-aqm)"
+sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
+  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$SERVICE_UID/bus" \
+  systemctl --user list-timers --all
 sudo -u cfi-aqm /usr/bin/python3 "$PWD/gfo-analytics/cfi-air-quality-monitor/deploy/preflight_readonly.py" --data /home/cfi-aqm/.local/share/cfi-aqm
 ```
 
-The preflight prints aggregate counts, integrity status and free space only. It opens SQLite with `mode=ro`, never changes the journal mode, and hashes the RAW archive without publishing its content. Stop and investigate if `ok` is false; retain the output privately until sanitized.
+The preflight prints aggregate counts, integrity status and free space only. It opens SQLite with `mode=ro`, never changes the journal mode, and hashes the RAW archive without publishing its content. Stop and investigate if `ok` is false. If `raw_pending_unreferenced` is nonzero, leave the collector running and repeat the preflight after 10 minutes; proceed when `ok` is true and that pending count is zero. Retain the output privately until sanitized.
 
-The script installs Grafana OSS from Grafana Labs' signed stable APT repository, installs `frser-sqlite-datasource`, provisions dashboards/data source, and starts only the new analytics timer and `grafana-server`. It does not grant sudo to `cfi-aqm`. Review the script and verify these conditions after it finishes:
+When preflight is `ok`, run the installer as the computer administrator:
+
+```sh
+sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-install.sh \
+  "$PWD/gfo-analytics/cfi-air-quality-monitor"
+```
+
+The script installs Grafana OSS from Grafana Labs' signed stable APT repository, installs the locked `frser-sqlite-datasource` **4.1.3**, provisions dashboards/data source, and starts only the new analytics timer and `grafana-server`. Plugin version and download URL are recorded in `grafana/plugins.lock`; the installer checks the installed plugin manifest. It does not grant sudo to `cfi-aqm` or alter group memberships. Before installing Grafana, the installer writes and loads a systemd drop-in setting `GF_SERVER_HTTP_ADDR=127.0.0.1`, so the package's automatic post-install start inherits the loopback bind. If a Grafana service is already active but not verified loopback-only, the installer exits before making changes. It checks the listeners again after package installation and after final restart.
+
+Review the script and verify these conditions after it finishes:
 
 ```sh
 sudo systemctl --no-pager --full status grafana-server
@@ -39,11 +45,16 @@ sudo ss -ltnp | grep '127.0.0.1:3000'
 sudo -u grafana test ! -r /home/cfi-aqm/.local/share/cfi-aqm/aqm.sqlite3
 sudo -u grafana test ! -r /home/cfi-aqm/.local/share/cfi-aqm/raw
 sudo -u grafana test -r /var/lib/cfi-aqm-analytics/analytics.sqlite3
-sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user list-timers --all
-sudo -u cfi-aqm env XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus systemctl --user status cfi-aqm-analytics-sync.timer cfi-aqm-analytics-sync.service --no-pager
+SERVICE_UID="$(id -u cfi-aqm)"
+sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
+  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$SERVICE_UID/bus" \
+  systemctl --user list-timers --all
+sudo -u cfi-aqm env "XDG_RUNTIME_DIR=/run/user/$SERVICE_UID" \
+  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$SERVICE_UID/bus" \
+  systemctl --user status cfi-aqm-analytics-sync.timer cfi-aqm-analytics-sync.service --no-pager
 ```
 
-If the UID differs from `1001`, replace it with `id -u cfi-aqm`. The existing collector account has no sudo rights; these commands run as administrator only where explicitly prefixed with `sudo`.
+The UID and bus path are derived dynamically. The existing collector account has no sudo rights; these commands run as administrator only where explicitly prefixed with `sudo`.
 
 Open Grafana at `http://127.0.0.1:3000`. On first login, use the package's initial `admin` / `admin` login and immediately set a unique password. Do not put credentials in the repository. Confirm that the SQLite data source health check passes and all three provisioned dashboards render.
 
@@ -71,3 +82,23 @@ Grafana table panels provide CSV download from the panel menu. Dashboard timezon
 ## Limits
 
 The analytics status reflects the last successful snapshot. It cannot report a failed synchronization inside its own not-yet-published snapshot; check the systemd journal for that case. Source timestamp freshness is reported as unknown for ambiguous/nonexistent DST times. Wind units/direction, temperature and humidity units remain unverified. Current values reflect the upstream endpoint's `current` label and must not be interpreted as a precise five-minute sensor sample. No conclusion that Eko toplane caused a measured concentration is encoded.
+
+## RAW verification race handling
+
+The collector atomically publishes a content-addressed RAW file before committing its acquisition row. A concurrent analytics snapshot can therefore see a brand-new valid RAW blob just before its database reference becomes visible. The synchronizer and preflight hash every visible JSON file and every referenced blob, but classify an unreferenced file younger than 10 minutes as `raw_pending_unreferenced` rather than an integrity failure. A blob still unreferenced after that grace period is an integrity error. No collector lock is acquired, so the five-minute collector is never delayed or skipped by verification. Since RAW blobs are immutable after atomic publication, reading a visible file cannot observe a partial write.
+
+## Rollback
+
+Run the rollback script as administrator to disable and remove only the analytics timer, Grafana provisioning, analytics copy and P1 synchronizer. It leaves the Grafana package stopped and disabled, retains its loopback systemd override, and does not remove collector files or units:
+
+```sh
+sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-rollback.sh
+```
+
+For full package removal, use the explicit option. It is refused unless the installer recorded that this P1 deployment installed the Grafana package:
+
+```sh
+sudo bash gfo-analytics/cfi-air-quality-monitor/deploy/grafana-admin-rollback.sh --remove-grafana-package
+```
+
+The full option also removes only the P1-created APT source/key and loopback override, and restores the pre-install `grafana.ini` or removes the package-created file when none existed before. Both rollback paths stop only `grafana-server` and `cfi-aqm-analytics-sync`; they never stop or disable `cfi-aqm-collect` or `cfi-aqm-daily`, and never reference the source database or RAW directory.

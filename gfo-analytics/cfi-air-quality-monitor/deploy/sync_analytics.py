@@ -12,6 +12,8 @@ import datetime as dt
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+RAW_PENDING_GRACE_SECONDS = 600
+
 
 SCHEMA = """
 CREATE TABLE acquisition(acquisition_id TEXT PRIMARY KEY, source_id TEXT NOT NULL,
@@ -84,7 +86,7 @@ def sync(source: Path, target: Path, data: Path | None = None) -> dict:
                 successful, failed = dst.execute("SELECT sum(validation_status='valid'),sum(validation_status!='valid') FROM acquisition").fetchone()
                 latest = dst.execute("SELECT max(completed_at_utc) FROM acquisition WHERE validation_status='valid'").fetchone()[0]
                 usage = shutil.disk_usage(data or source.parent)
-                raw_count, raw_errors = 0, 0
+                raw_count, raw_errors, raw_pending = 0, 0, 0
                 if data is not None:
                     expected = {rel: digest for digest, rel in snapshot.execute("SELECT sha256,raw_path FROM acquisition WHERE raw_path IS NOT NULL")}
                     found = set()
@@ -94,9 +96,18 @@ def sync(source: Path, target: Path, data: Path | None = None) -> dict:
                         rel = str(path.relative_to(data))
                         found.add(rel)
                         try:
-                            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-                            if path.is_symlink() or digest != path.stem or digest != expected.get(rel):
+                            if path.is_symlink() or not path.is_file():
                                 raw_errors += 1
+                                continue
+                            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                            if digest != path.stem or (rel in expected and digest != expected[rel]):
+                                raw_errors += 1
+                            elif rel not in expected:
+                                age = dt.datetime.now().timestamp() - path.stat().st_mtime
+                                if age < RAW_PENDING_GRACE_SECONDS:
+                                    raw_pending += 1
+                                else:
+                                    raw_errors += 1
                         except OSError:
                             raw_errors += 1
                     raw_errors += len(set(expected) - found)
@@ -110,6 +121,7 @@ def sync(source: Path, target: Path, data: Path | None = None) -> dict:
                     "repeated_acquisition_links": str(dst.execute("SELECT count(*) FROM (SELECT sample_id FROM sample_acquisition GROUP BY sample_id HAVING count(*)>1)").fetchone()[0]),
                     "raw_blob_count": str(raw_count),
                     "raw_integrity_errors": str(raw_errors),
+                    "raw_pending_unreferenced": str(raw_pending),
                     "disk_free_bytes": str(usage.free),
                     "disk_total_bytes": str(usage.total),
                 }

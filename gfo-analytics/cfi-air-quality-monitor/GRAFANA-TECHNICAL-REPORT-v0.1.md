@@ -7,11 +7,14 @@ The deployable Grafana package, isolated analytics synchronizer, systemd user ti
 ## Implementation and evidence
 
 - The synchronizer opens the source database through SQLite read-only mode, takes one consistent backup snapshot, selects only normalized acquisition/sample/observation lineage, and computes a sanitized status row.
-- It checks every referenced RAW JSON blob against its filename, recorded digest and presence. It does not publish RAW content, source paths, HTTP error messages or acquisition `raw_path` values to the analytics database.
+- It checks every referenced RAW JSON blob against its filename, recorded digest and presence. New unreferenced files younger than 10 minutes are marked pending because the collector atomically creates RAW before committing the acquisition row; older unreferenced files become integrity failures. It does not acquire the collector lock or delay collection.
+- It does not publish RAW content, source paths, HTTP error messages or acquisition `raw_path` values to the analytics database.
 - The temporary analytics SQLite file is integrity-checked, fsynced and atomically renamed. The collector's DB and files remain read-only inputs.
 - The Grafana service account receives read access only to `/var/lib/cfi-aqm-analytics/analytics.sqlite3`, via a shared read group. The source home remains inaccessible; plugin mode is read-only, query-only is retained, and SQLite attachment is disabled.
+- The installer sets a systemd environment override for loopback before invoking APT, then verifies every Grafana listener is on `127.0.0.1`. If a preexisting active Grafana listener is not loopback-only, installation aborts before changes.
+- The SQLite datasource plugin is locked to v4.1.3 and the installed manifest is checked before provisioning.
 - Dashboards use `Europe/Sarajevo`. Source sample times are not converted into UTC when ambiguous or nonexistent. Trends are explicitly endpoint acquisition-time snapshots, not a claim of five-minute sensor sampling.
-- SQL in all provisioned panels was executed against a synthetic analytics database. The Python suite passes 23 tests. `bash -n`, Python compilation, JSON parsing and `git diff --check` pass.
+- SQL in all provisioned panels was executed against a synthetic analytics database. The Python suite passes 26 tests. `bash -n`, Python compilation, JSON parsing and `git diff --check` pass.
 
 ## Host status
 

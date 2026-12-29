@@ -1,7 +1,9 @@
 import importlib.util
 import json
+import os
 import sqlite3
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -17,6 +19,46 @@ preflight_spec.loader.exec_module(preflight)
 
 
 class AnalyticsSyncTests(unittest.TestCase):
+    def test_install_hardening_is_pinned_dynamic_and_precedes_package_start(self):
+        installer = SCRIPT.with_name("grafana-admin-install.sh").read_text()
+        self.assertNotIn("/run/user/1001", installer)
+        self.assertIn('SERVICE_UID="$(id -u "$SERVICE_USER")"', installer)
+        self.assertIn("PLUGIN_VERSION=4.1.3", installer)
+        self.assertLess(installer.index('GF_SERVER_HTTP_ADDR=127.0.0.1'), installer.index('apt-get install -y grafana'))
+        self.assertIn("assert_grafana_loopback_only", installer)
+        rollback = SCRIPT.with_name("grafana-admin-rollback.sh").read_text()
+        self.assertIn('SERVICE_UID="$(id -u "$SERVICE_USER")"', rollback)
+        self.assertNotIn("cfi-aqm-collect.service", rollback)
+        self.assertNotIn("/home/cfi-aqm/.local/share/cfi-aqm", rollback)
+        lock = SCRIPT.parents[1] / "grafana" / "plugins.lock"
+        self.assertIn("version=4.1.3", lock.read_text())
+
+    def test_recent_raw_blob_during_collector_db_commit_gap_is_pending_then_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); data = root / "data"; data.mkdir()
+            source, target = data / "aqm.sqlite3", root / "analytics.db"
+            c = sqlite3.connect(source); c.executescript("""
+            CREATE TABLE acquisition(acquisition_id TEXT,source_id TEXT,requested_at_utc TEXT,completed_at_utc TEXT,http_status INTEGER,content_type TEXT,byte_count INTEGER,sha256 TEXT,raw_path TEXT,collector_version TEXT,validation_status TEXT,error TEXT);
+            CREATE TABLE sample_revision(sample_id INTEGER,station_id TEXT,period TEXT,source_time_raw TEXT,payload_digest TEXT,parser_version TEXT,first_seen_utc TEXT);
+            CREATE TABLE observation(sample_id INTEGER,field TEXT,raw_value TEXT,numeric_value REAL,unit TEXT);
+            CREATE TABLE sample_acquisition(sample_id INTEGER,acquisition_id TEXT);
+            """); c.commit(); c.close()
+            raw = b'{"fresh":"atomic raw file"}'
+            import hashlib
+            digest = hashlib.sha256(raw).hexdigest()
+            path = data / "raw" / digest[:2] / (digest + ".json")
+            path.parent.mkdir(parents=True); path.write_bytes(raw)
+            result = syncmod.sync(source, target, data)
+            c = sqlite3.connect(target)
+            status = dict(c.execute("SELECT key,value FROM monitor_status")); c.close()
+            self.assertEqual(status["raw_integrity_errors"], "0")
+            self.assertEqual(status["raw_pending_unreferenced"], "1")
+            os.utime(path, (time.time() - 700, time.time() - 700))
+            syncmod.sync(source, target, data)
+            c = sqlite3.connect(target); status = dict(c.execute("SELECT key,value FROM monitor_status")); c.close()
+            self.assertEqual(status["raw_integrity_errors"], "1")
+            self.assertEqual(status["raw_pending_unreferenced"], "0")
+
     def test_sanitized_atomic_snapshot_preserves_lineage_and_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

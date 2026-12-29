@@ -9,7 +9,10 @@ import json
 import shutil
 import sqlite3
 import sys
+import time
 from pathlib import Path
+
+RAW_PENDING_GRACE_SECONDS = 600
 
 
 def inspect(data: Path) -> dict:
@@ -29,6 +32,7 @@ def inspect(data: Path) -> dict:
     raw_root = data / "raw"
     found = set()
     checked = 0
+    pending = 0
     if raw_root.exists():
         for p in raw_root.rglob("*.json"):
             checked += 1
@@ -38,10 +42,16 @@ def inspect(data: Path) -> dict:
                 errors.append("raw_not_regular_file")
                 continue
             digest = hashlib.sha256(p.read_bytes()).hexdigest()
-            if digest != p.stem or digest != refs.get(rel):
+            if digest != p.stem:
+                errors.append("raw_hash_or_reference_mismatch")
+            elif rel not in refs:
+                if time.time() - p.stat().st_mtime < RAW_PENDING_GRACE_SECONDS:
+                    pending += 1
+                else:
+                    errors.append("unreferenced_raw_blob")
+            elif digest != refs[rel]:
                 errors.append("raw_hash_or_reference_mismatch")
     errors.extend(["missing_raw_blob"] * len(set(refs) - found))
-    errors.extend(["unreferenced_raw_blob"] * len(found - set(refs)))
     usage = shutil.disk_usage(data)
     return {
         "ok": integrity == "ok" and not errors,
@@ -53,6 +63,7 @@ def inspect(data: Path) -> dict:
         "sample_revision_counts_by_station": stations,
         "raw_files_checked": checked,
         "raw_references": len(refs),
+        "raw_pending_unreferenced": pending,
         "raw_errors": len(errors),
         "disk_free_bytes": usage.free,
         "checked_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),

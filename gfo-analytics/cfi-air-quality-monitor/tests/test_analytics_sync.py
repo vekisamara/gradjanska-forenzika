@@ -3,6 +3,7 @@ import glob
 import json
 import os
 import stat
+import subprocess
 import threading
 import time
 from unittest import mock
@@ -25,6 +26,10 @@ RUNNER_SCRIPT = SCRIPT.with_name("run_analytics_pipeline.py")
 runner_spec = importlib.util.spec_from_file_location("run_analytics_pipeline", RUNNER_SCRIPT)
 runner_module = importlib.util.module_from_spec(runner_spec)
 runner_spec.loader.exec_module(runner_module)
+LOCK_SCRIPT = SCRIPT.with_name("secure_pipeline_lock.py")
+lock_spec = importlib.util.spec_from_file_location("secure_pipeline_lock", LOCK_SCRIPT)
+lock_module = importlib.util.module_from_spec(lock_spec)
+lock_spec.loader.exec_module(lock_module)
 SNAPSHOT_SCRIPT = SCRIPT.with_name("snapshot_source.py")
 snapshot_spec = importlib.util.spec_from_file_location("snapshot_source", SNAPSHOT_SCRIPT)
 snapshotmod = importlib.util.module_from_spec(snapshot_spec)
@@ -43,11 +48,79 @@ class AnalyticsSyncTests(unittest.TestCase):
     def test_pipeline_runner_holds_lock_and_runs_snapshot_before_transform(self):
         with tempfile.TemporaryDirectory() as tmp:
             calls=[]
-            runner_module.run(Path(tmp)/'pipeline.lock',command_runner=lambda argv,check: calls.append((argv,check)))
+            lock_path=Path(tmp)/'pipeline.lock'; lock_path.touch()
+            fd=os.open(lock_path,os.O_RDWR)
+            with mock.patch.object(runner_module,'open_lock',return_value=fd):
+                runner_module.run(lock_path,command_runner=lambda argv,check: calls.append((argv,check)))
             self.assertEqual([c[0][-1] for c in calls],['cfi-aqm-snapshot.service','cfi-aqm-analytics-sync.service'])
             self.assertTrue(all(c[1] is True for c in calls))
+            with self.assertRaises(OSError): os.fstat(fd)
         unit=SCRIPT.with_name('cfi-aqm-analytics-pipeline.service').read_text()
         self.assertIn('/usr/local/lib/cfi-aqm/run_analytics_pipeline.py',unit)
+
+    def test_secure_pipeline_lock_refuses_symlinks_and_does_not_truncate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750); lock=os.getgid()
+            os.chown(lockdir,os.getuid(),lock); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'; path.write_bytes(b'keep-this-bytes'); os.chown(path,os.getuid(),lock); os.chmod(path,0o440)
+            account=mock.Mock(pw_gid=lock)
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=account):
+                fd=lock_module.open_lock(path,'test-user',os.getuid())
+                self.assertEqual(path.read_bytes(),b'keep-this-bytes')
+                with self.assertRaises(PermissionError): os.open(path,os.O_WRONLY|os.O_TRUNC)
+                self.assertEqual((os.fstat(fd).st_dev,os.fstat(fd).st_ino),(path.stat().st_dev,path.stat().st_ino))
+                os.close(fd)
+                path.unlink(); target=root/'target'; target.write_bytes(b'untouched'); path.symlink_to(target)
+                with self.assertRaises(OSError): lock_module.open_lock(path,'test-user',os.getuid())
+                self.assertEqual(target.read_bytes(),b'untouched')
+
+    def test_secure_pipeline_lock_detects_inode_replacement_during_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'; path.write_bytes(b'old'); os.chown(path,os.getuid(),os.getgid()); os.chmod(path,0o440)
+            original_open=lock_module.os.open; swapped={'done':False}
+            def racing_open(candidate,flags,*args):
+                fd=original_open(candidate,flags,*args)
+                if candidate==path and not swapped['done']:
+                    replacement=root/'replacement'; replacement.write_bytes(b'new')
+                    os.chown(replacement,os.getuid(),os.getgid()); os.chmod(replacement,0o440)
+                    os.replace(replacement,path); swapped['done']=True
+                return fd
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())), mock.patch.object(lock_module.os,'open',side_effect=racing_open):
+                with self.assertRaisesRegex(RuntimeError,'path changed'):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+
+    def test_competing_pipeline_invocations_serialize_on_root_controlled_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'; path.touch(); os.chown(path,os.getuid(),os.getgid()); os.chmod(path,0o440)
+            active={'count':0,'maximum':0}; guard=threading.Lock()
+            def command(_argv,check):
+                self.assertTrue(check)
+                with guard:
+                    active['count']+=1; active['maximum']=max(active['maximum'],active['count'])
+                time.sleep(.02)
+                with guard: active['count']-=1
+            def run_pipeline():
+                with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())):
+                    with mock.patch.object(runner_module,'open_lock',side_effect=lambda p:lock_module.open_lock(p,'test-user',os.getuid())):
+                        runner_module.run(path,command_runner=command)
+            threads=[threading.Thread(target=run_pipeline) for _ in range(2)]
+            for thread in threads: thread.start()
+            for thread in threads: thread.join(2)
+            self.assertTrue(all(not thread.is_alive() for thread in threads))
+            self.assertEqual(active['maximum'],1)
+
+    def test_privileged_scripts_refuse_to_run_without_explicit_owner_authorization(self):
+        project=SCRIPT.parents[1]
+        deploy=project/'deploy/grafana-admin-viz002-deploy.sh'
+        rollback=project/'deploy/grafana-admin-viz002-rollback.sh'
+        for command in (["bash",str(deploy),str(project),"a"*40], ["bash",str(rollback),str(project),"a"*40,"viz002-aaaaaaaaaaaa-20261230T000000Z-1"]):
+            result=subprocess.run(command,text=True,capture_output=True,check=False)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('explicit owner approval',result.stderr)
 
     def test_measurement_contract_register_is_complete_and_conservative(self):
         rows = syncmod.load_measurement_contract()
@@ -283,8 +356,12 @@ class AnalyticsSyncTests(unittest.TestCase):
         self.assertIn('sync_analytics.py', deploy + rollback)
         self.assertIn('start cfi-aqm-analytics-pipeline.service', deploy + rollback)
         self.assertIn('run_analytics_pipeline.py', (SCRIPT.parents[1]/'deploy/cfi-aqm-analytics-pipeline.service').read_text())
-        self.assertIn('fcntl.flock(lock.fileno(), fcntl.LOCK_EX)', RUNNER_SCRIPT.read_text())
-        self.assertIn('flock -x 9', deploy)
+        self.assertIn('open_lock(lock_path)', RUNNER_SCRIPT.read_text())
+        self.assertIn('"$LOCK_HELPER" run --', deploy)
+        self.assertIn('"$LOCK_HELPER" run --', rollback)
+        self.assertIn('/var/lib/cfi-aqm-analytics-lock/pipeline.lock', (SCRIPT.parents[1]/'deploy/secure_pipeline_lock.py').read_text())
+        self.assertIn('os.O_NOFOLLOW', (SCRIPT.parents[1]/'deploy/secure_pipeline_lock.py').read_text())
+        self.assertIn('fstat(fd)', (SCRIPT.parents[1]/'deploy/secure_pipeline_lock.py').read_text())
         self.assertIn('sha256sum --check deploy/viz002-payload.sha256', deploy + rollback)
         self.assertIn('hostname -s', deploy + rollback)
         self.assertNotIn('|| true', deploy + rollback)
@@ -299,7 +376,20 @@ class AnalyticsSyncTests(unittest.TestCase):
             self.assertNotIn('iptables', content)
         installer = SCRIPT.with_name('grafana-admin-install.sh').read_text()
         self.assertIn('measurement-contract-v0.2.csv', installer)
-        self.assertIn('install -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0600', installer)
+        self.assertIn('/var/lib/cfi-aqm-analytics-lock', installer)
+        self.assertIn('--owner-approved-auto-recovery', deploy)
+        self.assertIn('--owner-approved-rollback', rollback)
+        self.assertIn('mask --runtime', deploy + rollback)
+        self.assertIn('did not drain within 120 seconds', deploy)
+        self.assertLess(deploy.index('stop cfi-aqm-analytics-sync.timer'), deploy.index('mask --runtime'))
+        self.assertLess(deploy.index('mask --runtime'), deploy.index('run_locked_phase install'))
+        self.assertLess(rollback.index('stop cfi-aqm-analytics-sync.timer'), rollback.index('mask --runtime'))
+        self.assertLess(rollback.index('mask --runtime'), rollback.index('"$LOCK_HELPER" run --'))
+        self.assertNotIn('systemctl --user disable', deploy + rollback)
+        acceptance=(SCRIPT.parents[1]/'VIZ-002-FIX01-ACCEPTANCE.md').read_text()
+        self.assertIn('CFI_PREFLIGHT_DIR="/var/lib/cfi-aqm-preflight/<FIX02_COMMIT>"', acceptance)
+        self.assertIn('cd "$1" && sha256sum --check deploy/viz002-payload.sha256', acceptance)
+        self.assertIn('for script in deploy/grafana-admin-viz002-deploy.sh', acceptance)
 
     def test_recovery_preserves_owner_group_mode_and_reader_permissions(self):
         with tempfile.TemporaryDirectory() as tmp:

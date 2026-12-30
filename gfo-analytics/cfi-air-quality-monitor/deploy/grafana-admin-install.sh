@@ -26,6 +26,8 @@ test -f "$PROJECT_DIR/deploy/sync_analytics.py"
 test -f "$PROJECT_DIR/deploy/measurement-contract-v0.2.csv"
 test -f "$PROJECT_DIR/deploy/snapshot_source.py"
 test -f "$PROJECT_DIR/deploy/run_analytics_pipeline.py"
+test -f "$PROJECT_DIR/deploy/secure_pipeline_lock.py"
+test -f "$PROJECT_DIR/deploy/viz002_admin_phase.py"
 test -f "$PROJECT_DIR/deploy/preflight_readonly.py"
 test -f "$PROFILE_HELPER"
 test -f "$PROJECT_DIR/grafana/provisioning/datasources/cfi-aqm.yaml"
@@ -119,6 +121,8 @@ install -o root -g root -m 0644 "$PROJECT_DIR/deploy/measurement-contract-v0.2.c
 install -o root -g root -m 0644 "$PROJECT_DIR/deploy/sync_analytics.py" /usr/local/lib/cfi-aqm/sync_analytics.py
 install -o root -g root -m 0644 "$PROJECT_DIR/deploy/snapshot_source.py" /usr/local/lib/cfi-aqm/snapshot_source.py
 install -o root -g root -m 0644 "$PROJECT_DIR/deploy/run_analytics_pipeline.py" /usr/local/lib/cfi-aqm/run_analytics_pipeline.py
+install -o root -g root -m 0644 "$PROJECT_DIR/deploy/secure_pipeline_lock.py" /usr/local/lib/cfi-aqm/secure_pipeline_lock.py
+install -o root -g root -m 0644 "$PROJECT_DIR/deploy/viz002_admin_phase.py" /usr/local/lib/cfi-aqm/viz002_admin_phase.py
 
 apt-get update
 apt-get install -y apt-transport-https wget gnupg
@@ -161,9 +165,8 @@ id -Gn grafana | tr ' ' '\n' | grep -qx grafana || {
 }
 SERVICE_GROUP="$(id -gn "$SERVICE_USER")"
 install -d -o "$SERVICE_USER" -g grafana -m 2750 /var/lib/cfi-aqm-analytics
-if [[ ! -e /var/lib/cfi-aqm-analytics/pipeline.lock ]]; then
-    install -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0600 /dev/null /var/lib/cfi-aqm-analytics/pipeline.lock
-fi
+install -d -o root -g "$SERVICE_GROUP" -m 0750 /var/lib/cfi-aqm-analytics-lock
+/usr/bin/python3 /usr/local/lib/cfi-aqm/secure_pipeline_lock.py init
 install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0700 "$STAGING_DIR"
 install -d -o root -g grafana -m 0750 /etc/grafana/provisioned-dashboards/cfi-aqm
 install -o root -g grafana -m 0640 "$PROJECT_DIR/grafana/provisioning/datasources/cfi-aqm.yaml" /etc/grafana/provisioning/datasources/cfi-aqm.yaml

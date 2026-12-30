@@ -21,7 +21,7 @@
 | Gap behavior | NULL delimiter is a 900-second operational heuristic, with no interpolation | PASS in synthetic query tests; publication cadence **NOT ASSESSED** |
 | Units and thresholds | All 42 register entries are `UNCONFIRMED`; no threshold or conversion is enabled | PASS by register and query inspection |
 | Recovery | Owner/group/mode/xattrs and contents validated; staged atomic restore and unique snapshots | PASS in isolated tests; live rollback **NOT ASSESSED** |
-| Analytics serialization and fresh-generation verification | Shared pipeline lock plus schema/integrity/contract-count check | PASS by code/test review; systemd runtime **NOT ASSESSED** |
+| Analytics serialization and fresh-generation verification | Root-controlled no-follow shared lock plus schema/integrity/contract-count check; approved timer/mask/drain transition gate | PASS by code/test review; systemd runtime **NOT ASSESSED** |
 | Authenticated Grafana query/rendering | Credentials and target runtime unavailable to this session | **NOT ASSESSED** |
 | Timers, RAW manifest and host health | Not checked on target | **NOT ASSESSED** |
 

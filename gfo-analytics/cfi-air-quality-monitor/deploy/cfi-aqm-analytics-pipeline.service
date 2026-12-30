@@ -9,4 +9,4 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/var/lib/cfi-aqm-analytics
+ReadWritePaths=/var/lib/cfi-aqm-analytics /var/lib/cfi-aqm-analytics-lock

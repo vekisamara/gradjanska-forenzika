@@ -23,6 +23,7 @@ STAGING_DIR=/var/lib/cfi-aqm-staging
 STATE_DIR=/var/lib/cfi-aqm-grafana-p1
 
 test -f "$PROJECT_DIR/deploy/sync_analytics.py"
+test -f "$PROJECT_DIR/deploy/measurement-contract-v0.2.csv"
 test -f "$PROJECT_DIR/deploy/snapshot_source.py"
 test -f "$PROJECT_DIR/deploy/preflight_readonly.py"
 test -f "$PROFILE_HELPER"
@@ -113,6 +114,7 @@ chmod 0644 /etc/systemd/system/grafana-server.service.d/10-cfi-aqm-loopback.conf
 systemctl daemon-reload
 
 install -d -o root -g root -m 0755 /usr/local/lib/cfi-aqm
+install -o root -g root -m 0644 "$PROJECT_DIR/deploy/measurement-contract-v0.2.csv" /usr/local/lib/cfi-aqm/measurement-contract-v0.2.csv
 install -o root -g root -m 0644 "$PROJECT_DIR/deploy/sync_analytics.py" /usr/local/lib/cfi-aqm/sync_analytics.py
 install -o root -g root -m 0644 "$PROJECT_DIR/deploy/snapshot_source.py" /usr/local/lib/cfi-aqm/snapshot_source.py
 

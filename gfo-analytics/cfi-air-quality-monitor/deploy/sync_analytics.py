@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import os
 import shutil
@@ -28,7 +29,15 @@ CREATE TABLE observation(sample_id INTEGER NOT NULL, field TEXT NOT NULL,
 CREATE TABLE sample_acquisition(sample_id INTEGER NOT NULL, acquisition_id TEXT NOT NULL,
  PRIMARY KEY(sample_id,acquisition_id));
 CREATE TABLE monitor_status(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE measurement_contract(
+ station_id TEXT NOT NULL, station_label TEXT NOT NULL, field TEXT NOT NULL,
+ measurement_unit TEXT, averaging_period TEXT, confirmation_status TEXT NOT NULL,
+ supporting_source_reference TEXT NOT NULL, verification_date TEXT NOT NULL,
+ notes TEXT NOT NULL, PRIMARY KEY(station_id,field));
 """
+
+CONTRACT_PATH = Path(__file__).with_name("measurement-contract-v0.2.csv")
+CONTRACT_STATUSES = {"CONFIRMED", "UNCONFIRMED", "CONFLICTING", "NOT AVAILABLE"}
 
 
 def classify_source_time(value):
@@ -51,7 +60,30 @@ def classify_source_time(value):
     return candidates[0], "unambiguous_local_time"
 
 
-def sync(source: Path, target: Path, data: Path | None = None) -> dict:
+def load_measurement_contract(path: Path = CONTRACT_PATH):
+    rows = []
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        required = {"station_id", "station_label", "source_field", "measurement_unit", "averaging_period", "confirmation_status", "supporting_source_reference", "verification_date", "notes"}
+        if set(reader.fieldnames or ()) != required:
+            raise ValueError("measurement contract columns do not match the v0.2 schema")
+        for row in reader:
+            status = row["confirmation_status"]
+            unit = row["measurement_unit"] or None
+            period = row["averaging_period"] or None
+            if status not in CONTRACT_STATUSES:
+                raise ValueError(f"invalid measurement contract status: {status}")
+            if status == "CONFIRMED" and (unit is None or period is None):
+                raise ValueError("a CONFIRMED contract requires both a unit and averaging period")
+            rows.append((row["station_id"], row["station_label"], row["source_field"],
+                         unit, period,
+                         status, row["supporting_source_reference"], row["verification_date"], row["notes"]))
+    if len({(row[0], row[2]) for row in rows}) != len(rows):
+        raise ValueError("duplicate station/field in measurement contract")
+    return rows
+
+
+def sync(source: Path, target: Path, data: Path | None = None, contract_path: Path | None = None) -> dict:
     source = source.resolve(strict=True)
     target = target.absolute()
     target_resolved = target.resolve() if target.exists() else target
@@ -69,6 +101,8 @@ def sync(source: Path, target: Path, data: Path | None = None) -> dict:
             dst = sqlite3.connect(temp)
             try:
                 dst.executescript(SCHEMA)
+                contract_rows = load_measurement_contract(contract_path or CONTRACT_PATH)
+                dst.executemany("INSERT INTO measurement_contract VALUES(?,?,?,?,?,?,?,?,?)", contract_rows)
                 for table, columns in (
                     ("acquisition", "acquisition_id,source_id,requested_at_utc,completed_at_utc,http_status,validation_status,collector_version"),
                     ("observation", "sample_id,field,raw_value,numeric_value,unit"),
@@ -124,6 +158,9 @@ def sync(source: Path, target: Path, data: Path | None = None) -> dict:
                     "raw_pending_unreferenced": str(raw_pending),
                     "disk_free_bytes": str(usage.free),
                     "disk_total_bytes": str(usage.total),
+                    "measurement_contract_confirmed": str(sum(row[5] == "CONFIRMED" for row in contract_rows)),
+                    "measurement_contract_unconfirmed": str(sum(row[5] == "UNCONFIRMED" for row in contract_rows)),
+                    "measurement_contract_conflicting": str(sum(row[5] == "CONFLICTING" for row in contract_rows)),
                 }
                 dst.executemany("INSERT INTO monitor_status VALUES(?,?)", status.items())
                 counts = {"acquisition": dst.execute("SELECT count(*) FROM acquisition").fetchone()[0],

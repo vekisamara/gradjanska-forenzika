@@ -36,7 +36,19 @@ recovery_spec.loader.exec_module(config_recovery)
 
 
 class AnalyticsSyncTests(unittest.TestCase):
-    def test_nine_dashboard_queries_use_native_sqlite_model_and_execute(self):
+    def test_measurement_contract_register_is_complete_and_conservative(self):
+        rows = syncmod.load_measurement_contract()
+        self.assertEqual(len(rows), 3 * 14)
+        self.assertEqual({row[0] for row in rows}, {'bl-borik', 'bl-centar', 'bl-paprikovac'})
+        self.assertEqual({row[5] for row in rows}, {'UNCONFIRMED'})
+        self.assertTrue(all(row[3] is None and row[4] is None for row in rows))
+        with tempfile.TemporaryDirectory() as tmp:
+            invalid = Path(tmp) / 'contract.csv'
+            invalid.write_text('station_id,station_label,source_field,measurement_unit,averaging_period,confirmation_status,supporting_source_reference,verification_date,notes\nbl-borik,Borik,PM2.5,,,CONFIRMED,reference,2026-12-30,missing semantics\n')
+            with self.assertRaisesRegex(ValueError, 'requires both a unit and averaging period'):
+                syncmod.load_measurement_contract(invalid)
+
+    def test_dashboard_queries_execute_for_station_filters_ranges_and_gap_breaks(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); source = root / "source.sqlite3"; target = root / "analytics.sqlite3"
             c = sqlite3.connect(source)
@@ -47,13 +59,25 @@ class AnalyticsSyncTests(unittest.TestCase):
             CREATE TABLE sample_acquisition(sample_id INTEGER,acquisition_id TEXT);
             """)
             stations = ('bl-borik', 'bl-centar', 'bl-paprikovac')
-            for number, station in enumerate(stations, 1):
-                acquisition_id = f'a{number}'
-                c.execute("INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (acquisition_id, station, '2026-12-30T10:00:00Z', '2026-12-30T10:00:05Z', 200, 'application/json', 20, f'h{number}', 'private/raw.json', 'test', 'valid', None))
-                c.execute("INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)", (number, station, 'current', '30-12-2026 11:00:00', f'd{number}', 'test', '2026-12-30T10:00:05Z'))
-                c.execute("INSERT INTO sample_acquisition VALUES(?,?)", (number, acquisition_id))
-                for field, value, unit in (('PM2.5', 10.0 + number, 'µg/m³'), ('PM10', 20.0 + number, 'µg/m³'), ('NO2', 3.0, None)):
-                    c.execute("INSERT INTO observation VALUES(?,?,?,?,?)", (number, field, str(value), value, unit))
+            fields = ('PM2.5','PM10','NO2','SO2','CO','O3','NO','soot','temp','humidity','pressure','wind_speed','wind_direction','noise')
+            # 3 stations, two observations each; the second Centar point is a significant gap.
+            base = 1798624800
+            sample_id = 0
+            for si, station in enumerate(stations):
+                for point, stamp in enumerate((base, base + (1800 if station == 'bl-centar' else 300))):
+                    sample_id += 1
+                    local = __import__('datetime').datetime.fromtimestamp(stamp, __import__('datetime').timezone.utc).astimezone(__import__('zoneinfo').ZoneInfo('Europe/Sarajevo')).strftime('%d-%m-%Y %H:%M:%S')
+                    acq = f'a{sample_id}'
+                    c.execute("INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (acq, station, '2026-12-30T10:00:00Z', '2026-12-30T10:00:05Z', 200, 'application/json', 20, f'h{sample_id}', 'private/raw.json', 'test', 'valid', None))
+                    c.execute("INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)", (sample_id, station, 'current', local, f'd{sample_id}', 'test', '2026-12-30T10:00:05Z'))
+                    c.execute("INSERT INTO sample_acquisition VALUES(?,?)", (sample_id, acq))
+                    # Repeat an acquisition link for the first observation to prove charts do not multiply points.
+                    if point == 0:
+                        c.execute("INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (acq+'-repeat', station, '2026-12-30T10:05:00Z', '2026-12-30T10:05:05Z', 200, 'application/json', 20, f'r{sample_id}', 'private/raw2.json', 'test', 'valid', None))
+                        c.execute("INSERT INTO sample_acquisition VALUES(?,?)", (sample_id, acq+'-repeat'))
+                    for fi, field in enumerate(fields):
+                        value = float(si*100 + point*10 + fi + 1)
+                        c.execute("INSERT INTO observation VALUES(?,?,?,?,?)", (sample_id, field, str(value), value, None))
             c.commit(); c.close()
             syncmod.sync(source, target, root)
             conn = sqlite3.connect(target)
@@ -65,24 +89,40 @@ class AnalyticsSyncTests(unittest.TestCase):
                     for query in panel.get('targets', []):
                         query_count += 1
                         self.assertNotIn('rawSql', query)
-                        self.assertIn(query['queryType'], ('table', 'time series'))
+                        self.assertEqual(query['queryType'], 'time series' if panel['type']=='timeseries' else 'table')
                         self.assertEqual(query['rawQueryText'], query['queryText'])
                         self.assertEqual(query['datasource'], {'type': 'frser-sqlite-datasource', 'uid': 'cfi-aqm-sqlite'})
-                        sql = query['queryText'].replace('${__from}', '1798624800000').replace('${__to}', '1798628400000')
+                        if panel['type'] == 'timeseries':
+                            self.assertNotIn('source_time_raw', query['queryText'])
+                            self.assertNotIn('first_seen_utc', query['queryText'])
+                        sql = query['queryText'].replace('${__from}', str(base*1000)).replace('${__to}', str((base+4000)*1000))
                         for selection in (('bl-borik',), ('bl-borik', 'bl-centar'), stations):
                             quoted = ','.join("'" + item.replace("'", "''") + "'" for item in selection)
                             expanded = sql.replace('${station:sqlstring}', quoted)
                             rows = conn.execute(expanded).fetchall()
                             self.assertIsInstance(rows, list)
-                            if query['queryType'] == 'time series':
+                            if panel['type'] == 'timeseries':
                                 self.assertEqual(query['timeColumns'], ['time'])
-                                self.assertTrue(all(isinstance(row[0], int) for row in rows))
-                                self.assertTrue(all(row[0] >= 1798624800 and row[0] <= 1798628400 for row in rows))
+                                self.assertTrue(all(isinstance(row[0], (int, type(None))) for row in rows))
+                                self.assertTrue(all(row[0] is None or base <= row[0] <= base+4000 for row in rows))
                             else:
                                 self.assertEqual(query['timeColumns'], [])
-                        self.assertNotIn('$station', sql)
             conn.close()
-            self.assertEqual(query_count, 9)
+            self.assertEqual(query_count, 32)
+            # Overview trends keep a stable station metric, never timestamp labels; repeated acquisition links are irrelevant.
+            overview = json.loads((SCRIPT.parents[1] / 'grafana/dashboards/air-quality-overview.json').read_text())
+            pm = next(p for p in overview['panels'] if p['title'].startswith('PM2.5'))
+            sql = pm['targets'][0]['queryText'].replace('${__from}', str(base*1000)).replace('${__to}', str((base+4000)*1000)).replace('${station:sqlstring}', "'bl-borik','bl-centar','bl-paprikovac'")
+            c = sqlite3.connect(target); rows = c.execute(sql).fetchall(); c.close()
+            self.assertEqual(len([r for r in rows if r[2] is not None]), 6)
+            self.assertEqual({r[1] for r in rows if r[2] is not None}, {'Borik','Centar','Paprikovac'})
+            self.assertTrue(any(r[2] is None for r in rows), 'significant observation gap must get a null break marker')
+            narrow = sql.replace(str((base+4000)*1000), str((base+100)*1000))
+            c = sqlite3.connect(target); narrow_rows = c.execute(narrow).fetchall(); c.close()
+            self.assertLess(len(narrow_rows), len(rows), 'selected time range must filter trend history')
+            for dashboard_path in dashboards:
+                raw = dashboard_path.read_text().lower()
+                self.assertNotIn('alerting', raw)
 
     def test_datasource_is_readonly_and_analytics_atomic_replacement_refreshes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -125,6 +165,22 @@ class AnalyticsSyncTests(unittest.TestCase):
         self.assertNotIn('/home/cfi-aqm/.local/share/cfi-aqm', deploy + rollback)
         self.assertNotIn('iptables', deploy + rollback)
         self.assertIn('mode=ro&_pragma=query_only(1)', (SCRIPT.parents[1] / 'grafana/provisioning/datasources/cfi-aqm.yaml').read_text())
+
+    def test_viz002_admin_deploy_and_rollback_are_scoped_to_analytics_and_grafana(self):
+        deploy = SCRIPT.with_name('grafana-admin-viz002-deploy.sh').read_text()
+        rollback = SCRIPT.with_name('grafana-admin-viz002-rollback.sh').read_text()
+        self.assertIn('/var/lib/cfi-aqm-grafana-viz002', deploy + rollback)
+        self.assertIn('measurement-contract-v0.2.csv', deploy + rollback)
+        self.assertIn('sync_analytics.py', deploy + rollback)
+        self.assertIn('start cfi-aqm-analytics-pipeline.service', deploy + rollback)
+        for content in (deploy, rollback):
+            self.assertNotIn('cfi-aqm-collect', content)
+            self.assertNotIn('cfi-aqm-daily', content)
+            self.assertNotIn('staging/collector-snapshot.sqlite3', content)
+            self.assertNotIn('raw/', content)
+            self.assertNotIn('iptables', content)
+        installer = SCRIPT.with_name('grafana-admin-install.sh').read_text()
+        self.assertIn('measurement-contract-v0.2.csv', installer)
 
     def test_fix03_config_backup_restore_and_absent_path_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:

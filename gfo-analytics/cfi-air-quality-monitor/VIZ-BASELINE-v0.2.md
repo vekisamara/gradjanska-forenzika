@@ -49,6 +49,10 @@ References inspected:
 - Grafana datasource API access without credentials returned HTTP 401. Dashboard export, datasource health, current plugin manifest, and live panel responses could not be independently inspected.
 - Therefore current collector timer state and on-host SHA-256/manifest integrity are **not independently verified in this audit**. The previous owner-reported 6/6 FIX02 acceptance is recorded as owner-supplied history only, not current evidence. No claim of current evidence integrity is made.
 
+## Corrective-review clarification
+
+This report records the read-only baseline before VIZ-002 implementation. Its description of the then-current analytics transform parsing source wall times with `Europe/Sarajevo` is a description of prior code, not confirmation of the feed timezone. FIX01 now treats the feed timezone/DST convention as unconfirmed, leaves `source_time_utc` NULL, and uses explicitly labelled `first_seen_utc` for trend display until a source/operator contract is obtained.
+
 ## Phase 0 exit status
 
 Repository audit, schema/source-code inspection, dashboard backup point, and rollback design are complete. Runtime dashboard/API inspection and on-host evidence integrity remain blocked by lack of Grafana credentials and administrator access. Implementation can proceed against the sanitized schema and synthetic fixtures; production deployment must wait for an administrator to run the read-only integrity preflight and supply sanitized runtime/API evidence.

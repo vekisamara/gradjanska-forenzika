@@ -3,10 +3,10 @@ Description=Snapshot collector DB then refresh sanitized analytics
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/systemctl --user start cfi-aqm-snapshot.service
-ExecStart=/usr/bin/systemctl --user start cfi-aqm-analytics-sync.service
+ExecStart=/usr/bin/python3 /usr/local/lib/cfi-aqm/run_analytics_pipeline.py
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
+ReadWritePaths=/var/lib/cfi-aqm-analytics

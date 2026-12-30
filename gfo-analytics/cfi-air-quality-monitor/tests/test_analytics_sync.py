@@ -21,6 +21,10 @@ PREFLIGHT_SCRIPT = SCRIPT.with_name("preflight_readonly.py")
 preflight_spec = importlib.util.spec_from_file_location("preflight_readonly", PREFLIGHT_SCRIPT)
 preflight = importlib.util.module_from_spec(preflight_spec)
 preflight_spec.loader.exec_module(preflight)
+RUNNER_SCRIPT = SCRIPT.with_name("run_analytics_pipeline.py")
+runner_spec = importlib.util.spec_from_file_location("run_analytics_pipeline", RUNNER_SCRIPT)
+runner_module = importlib.util.module_from_spec(runner_spec)
+runner_spec.loader.exec_module(runner_module)
 SNAPSHOT_SCRIPT = SCRIPT.with_name("snapshot_source.py")
 snapshot_spec = importlib.util.spec_from_file_location("snapshot_source", SNAPSHOT_SCRIPT)
 snapshotmod = importlib.util.module_from_spec(snapshot_spec)
@@ -36,6 +40,15 @@ recovery_spec.loader.exec_module(config_recovery)
 
 
 class AnalyticsSyncTests(unittest.TestCase):
+    def test_pipeline_runner_holds_lock_and_runs_snapshot_before_transform(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls=[]
+            runner_module.run(Path(tmp)/'pipeline.lock',command_runner=lambda argv,check: calls.append((argv,check)))
+            self.assertEqual([c[0][-1] for c in calls],['cfi-aqm-snapshot.service','cfi-aqm-analytics-sync.service'])
+            self.assertTrue(all(c[1] is True for c in calls))
+        unit=SCRIPT.with_name('cfi-aqm-analytics-pipeline.service').read_text()
+        self.assertIn('/usr/local/lib/cfi-aqm/run_analytics_pipeline.py',unit)
+
     def test_measurement_contract_register_is_complete_and_conservative(self):
         rows = syncmod.load_measurement_contract()
         self.assertEqual(len(rows), 3 * 14)
@@ -59,7 +72,7 @@ class AnalyticsSyncTests(unittest.TestCase):
             CREATE TABLE sample_acquisition(sample_id INTEGER,acquisition_id TEXT);
             """)
             stations = ('bl-borik', 'bl-centar', 'bl-paprikovac')
-            fields = ('PM2.5','PM10','NO2','SO2','CO','O3','NO','soot','temp','humidity','pressure','wind_speed','wind_direction','noise')
+            fields = ('PM2.5','PM10','NO2','SO2','CO','O3','NO','soot','temperature','humidity','pressure','wind_speed','wind_direction','noise')
             # 3 stations, two observations each; the second Centar point is a significant gap.
             base = 1798624800
             sample_id = 0
@@ -69,7 +82,7 @@ class AnalyticsSyncTests(unittest.TestCase):
                     local = __import__('datetime').datetime.fromtimestamp(stamp, __import__('datetime').timezone.utc).astimezone(__import__('zoneinfo').ZoneInfo('Europe/Sarajevo')).strftime('%d-%m-%Y %H:%M:%S')
                     acq = f'a{sample_id}'
                     c.execute("INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (acq, station, '2026-12-30T10:00:00Z', '2026-12-30T10:00:05Z', 200, 'application/json', 20, f'h{sample_id}', 'private/raw.json', 'test', 'valid', None))
-                    c.execute("INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)", (sample_id, station, 'current', local, f'd{sample_id}', 'test', '2026-12-30T10:00:05Z'))
+                    c.execute("INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)", (sample_id, station, 'current', local, f'd{sample_id}', 'test', __import__('datetime').datetime.fromtimestamp(stamp, __import__('datetime').timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')))
                     c.execute("INSERT INTO sample_acquisition VALUES(?,?)", (sample_id, acq))
                     # Repeat an acquisition link for the first observation to prove charts do not multiply points.
                     if point == 0:
@@ -94,7 +107,8 @@ class AnalyticsSyncTests(unittest.TestCase):
                         self.assertEqual(query['datasource'], {'type': 'frser-sqlite-datasource', 'uid': 'cfi-aqm-sqlite'})
                         if panel['type'] == 'timeseries':
                             self.assertNotIn('source_time_raw', query['queryText'])
-                            self.assertNotIn('first_seen_utc', query['queryText'])
+                            self.assertNotIn('source_time_raw', query['queryText'])
+                            self.assertNotIn('source_time_utc', query['queryText'])
                         sql = query['queryText'].replace('${__from}', str(base*1000)).replace('${__to}', str((base+4000)*1000))
                         for selection in (('bl-borik',), ('bl-borik', 'bl-centar'), stations):
                             quoted = ','.join("'" + item.replace("'", "''") + "'" for item in selection)
@@ -105,6 +119,9 @@ class AnalyticsSyncTests(unittest.TestCase):
                                 self.assertEqual(query['timeColumns'], ['time'])
                                 self.assertTrue(all(isinstance(row[0], (int, type(None))) for row in rows))
                                 self.assertTrue(all(row[0] is None or base <= row[0] <= base+4000 for row in rows))
+                                self.assertEqual([row[0] for row in rows], sorted(row[0] for row in rows))
+                                self.assertTrue(rows, f"trend query returned no rows: {panel['title']}")
+                                self.assertIn('ORDER BY time,metric', query['queryText'])
                             else:
                                 self.assertEqual(query['timeColumns'], [])
             conn.close()
@@ -123,6 +140,98 @@ class AnalyticsSyncTests(unittest.TestCase):
             for dashboard_path in dashboards:
                 raw = dashboard_path.read_text().lower()
                 self.assertNotIn('alerting', raw)
+
+    def _make_source(self, path):
+        c = sqlite3.connect(path)
+        c.executescript("""
+        CREATE TABLE acquisition(acquisition_id TEXT,source_id TEXT,requested_at_utc TEXT,completed_at_utc TEXT,http_status INTEGER,content_type TEXT,byte_count INTEGER,sha256 TEXT,raw_path TEXT,collector_version TEXT,validation_status TEXT,error TEXT);
+        CREATE TABLE sample_revision(sample_id INTEGER,station_id TEXT,period TEXT,source_time_raw TEXT,payload_digest TEXT,parser_version TEXT,first_seen_utc TEXT);
+        CREATE TABLE observation(sample_id INTEGER,field TEXT,raw_value TEXT,numeric_value REAL,unit TEXT);
+        CREATE TABLE sample_acquisition(sample_id INTEGER,acquisition_id TEXT);
+        """)
+        return c
+
+    def test_latest_observation_uses_source_wall_time_not_reacquisition_time(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); source=root/'source.sqlite3'; target=root/'analytics.sqlite3'; c=self._make_source(source)
+            records=[
+                (1,'30-12-2026 10:00:00','2026-12-30T10:01:00Z',10.0,'a-old','2026-12-30T10:01:10Z'),
+                (2,'30-12-2026 10:05:00','2026-12-30T10:06:00Z',20.0,'a-new','2026-12-30T10:06:10Z'),
+                (3,'invalid','2026-12-30T10:08:00Z',99.0,'a-invalid','2026-12-30T10:08:10Z'),
+            ]
+            for sid,raw,first,value,aid,acquired in records:
+                c.execute('INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)',(sid,'bl-borik','current',raw,f'd{sid}','test',first))
+                c.execute('INSERT INTO observation VALUES(?,?,?,?,?)',(sid,'PM2.5',str(value),value,None))
+                c.execute('INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,'src',acquired,acquired,200,'application/json',10,f'h{sid}',None,'test','valid',None))
+                c.execute('INSERT INTO sample_acquisition VALUES(?,?)',(sid,aid))
+            # The old 10:00 source sample is acquired again at 10:07. This must not move it to latest.
+            c.execute('INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',('a-old-repeat','src','2026-12-30T10:07:00Z','2026-12-30T10:07:05Z',200,'application/json',10,'repeat',None,'test','valid',None))
+            c.execute("INSERT INTO sample_acquisition VALUES(1,'a-old-repeat')")
+            c.commit(); c.close(); syncmod.sync(source,target)
+            dashboard=json.loads((SCRIPT.parents[1]/'grafana/dashboards/air-quality-overview.json').read_text())
+            panel=next(p for p in dashboard['panels'] if p['title'].startswith('Latest by source wall-time'))
+            sql=panel['targets'][0]['queryText'].replace('${station:sqlstring}',"'bl-borik'")
+            c=sqlite3.connect(target); rows=c.execute(sql).fetchall(); c.close()
+            pm=next(r for r in rows if r[2]=='PM2.5')
+            self.assertEqual(pm[3],20.0)
+            self.assertEqual(pm[-1],2)
+            self.assertEqual(pm[4],'UNIT/PERIOD NOT CONFIRMED')
+            self.assertIsNone(pm[11])
+            self.assertIn('source timezone unconfirmed',pm[12])
+            # A later sample revision at the same valid source wall time wins deterministically.
+            c=sqlite3.connect(source)
+            c.execute('INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)',(4,'bl-borik','current','30-12-2026 10:05:00','d4','test','2026-12-30T10:09:00Z'))
+            c.execute('INSERT INTO observation VALUES(?,?,?,?,?)',(4,'PM2.5','21',21.0,None))
+            c.execute('INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',('a-revision','src','2026-12-30T10:09:01Z','2026-12-30T10:09:02Z',200,'application/json',10,'h4',None,'test','valid',None))
+            c.execute("INSERT INTO sample_acquisition VALUES(4,'a-revision')"); c.commit(); c.close()
+            syncmod.sync(source,target)
+            c=sqlite3.connect(target); rows=c.execute(sql).fetchall(); c.close()
+            pm=next(r for r in rows if r[2]=='PM2.5')
+            self.assertEqual((pm[3],pm[-1]),(21.0,4))
+
+    def test_diagnostic_and_repeat_queries_use_exact_utc_ranges_and_count_invalid_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); source=root/'source.sqlite3'; target=root/'analytics.sqlite3'; c=self._make_source(source)
+            samples=[(1,'30-12-2026 10:00:00','2026-12-30T10:00:00Z'),(2,'30-12-2026 10:05:00','2026-12-30T10:05:00Z'),(3,'not-a-time','2026-12-31T00:00:00Z')]
+            for sid,raw,first in samples:
+                c.execute('INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?)',(sid,'bl-borik','current',raw,f'd{sid}','test',first))
+                c.execute('INSERT INTO observation VALUES(?,?,?,?,?)',(sid,'NO2',str(sid),float(sid),None))
+            acqs=[
+              ('a0',1,'2026-12-30T09:58:59.999Z'),('a1',1,'2026-12-30T09:59:00Z'),
+              ('a2',1,'2026-12-30T10:02:10.250+00:00'),('a3',2,'2026-12-30T10:07:59.900Z'),
+              ('a4',2,'2026-12-30T10:08:00Z'),('a5',3,'2026-12-31T00:00:00Z')]
+            for aid,sid,completed in acqs:
+                c.execute('INSERT INTO acquisition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,'src',completed,completed,200,'application/json',10,aid,None,'test','valid',None))
+                c.execute('INSERT INTO sample_acquisition VALUES(?,?)',(sid,aid))
+            c.commit(); c.close(); syncmod.sync(source,target)
+            dashboard=json.loads((SCRIPT.parents[1]/'grafana/dashboards/data-integrity-monitoring.json').read_text())
+            attempts=next(p for p in dashboard['panels'] if p['id']==3)['targets'][0]['queryText']
+            diagnostics=next(p for p in dashboard['panels'] if p['id']==4)['targets'][0]['queryText']
+            repeats=next(p for p in dashboard['panels'] if p['id']==5)['targets'][0]['queryText']
+            coverage=next(p for p in dashboard['panels'] if p['id']==6)['targets'][0]['queryText']
+            from datetime import datetime, timezone
+            def epoch(text): return int(datetime.fromisoformat(text.replace('Z','+00:00')).timestamp()*1000)
+            station="'bl-borik'"
+            lo=epoch('2026-12-30T09:59:00Z'); hi=epoch('2026-12-30T10:08:00Z')
+            c=sqlite3.connect(target)
+            expand=lambda sql,a,b: sql.replace('${station:sqlstring}',station).replace('${__from}',str(a)).replace('${__to}',str(b))
+            attempt_rows=c.execute(expand(attempts,lo,hi)).fetchall()
+            self.assertEqual(len(attempt_rows),4)
+            self.assertEqual({r[0] for r in attempt_rows},{'a1','a2','a3','a4'})
+            diag=c.execute(expand(diagnostics,lo,hi)).fetchall()
+            self.assertEqual(len(diag),4)
+            self.assertEqual({r[-1] for r in diag},{'a1','a2','a3','a4'})
+            repeated=c.execute(expand(repeats,lo,hi)).fetchall()
+            self.assertEqual({(r[-1],r[4]) for r in repeated},{(1,2),(2,2)})
+            midnight_lo=epoch('2026-12-30T10:07:59.5Z'); midnight_hi=epoch('2026-12-31T00:00:00Z')
+            cross=c.execute(expand(diagnostics,midnight_lo,midnight_hi)).fetchall()
+            self.assertEqual({r[-1] for r in cross},{'a3','a4','a5'})
+            cov=c.execute(expand(coverage,lo,epoch('2026-12-31T00:00:01Z'))).fetchall()
+            self.assertEqual(cov[0][2],3)
+            self.assertEqual(cov[0][3],2)
+            self.assertEqual(cov[0][4],1)
+            self.assertEqual(cov[0][5],0)
+            c.close()
 
     def test_datasource_is_readonly_and_analytics_atomic_replacement_refreshes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -173,6 +282,15 @@ class AnalyticsSyncTests(unittest.TestCase):
         self.assertIn('measurement-contract-v0.2.csv', deploy + rollback)
         self.assertIn('sync_analytics.py', deploy + rollback)
         self.assertIn('start cfi-aqm-analytics-pipeline.service', deploy + rollback)
+        self.assertIn('run_analytics_pipeline.py', (SCRIPT.parents[1]/'deploy/cfi-aqm-analytics-pipeline.service').read_text())
+        self.assertIn('fcntl.flock(lock.fileno(), fcntl.LOCK_EX)', RUNNER_SCRIPT.read_text())
+        self.assertIn('flock -x 9', deploy)
+        self.assertIn('sha256sum --check deploy/viz002-payload.sha256', deploy + rollback)
+        self.assertIn('hostname -s', deploy + rollback)
+        self.assertNotIn('|| true', deploy + rollback)
+        self.assertIn('is-active --quiet cfi-aqm-analytics-sync.timer', deploy)
+        self.assertIn('integrity_check', deploy)
+        self.assertIn('measurement_contract', deploy)
         for content in (deploy, rollback):
             self.assertNotIn('cfi-aqm-collect', content)
             self.assertNotIn('cfi-aqm-daily', content)
@@ -181,6 +299,79 @@ class AnalyticsSyncTests(unittest.TestCase):
             self.assertNotIn('iptables', content)
         installer = SCRIPT.with_name('grafana-admin-install.sh').read_text()
         self.assertIn('measurement-contract-v0.2.csv', installer)
+        self.assertIn('install -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0600', installer)
+
+    def test_recovery_preserves_owner_group_mode_and_reader_permissions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); state=root/'state'; bundle=root/'dashboards'; bundle.mkdir(mode=0o750)
+            child=bundle/'panel.json'; child.write_text('{"safe":true}'); os.chmod(child,0o640)
+            xattr_supported=False
+            if hasattr(os,'setxattr'):
+                try: os.setxattr(child,'user.cfi-test',b'preserve-me'); xattr_supported=True
+                except OSError: pass
+            os.chmod(bundle,0o750)
+            before_dir=bundle.stat(); before_file=child.stat()
+            snapshot=config_recovery.backup(bundle,state,'permission-case')
+            self.assertEqual(snapshot.stat().st_mode & 0o077,0)
+            child.write_text('{"changed":true}'); os.chmod(child,0o600)
+            (bundle/'extra.json').write_text('{}')
+            config_recovery.restore(bundle,state,'permission-case')
+            after_dir=bundle.stat(); after_file=child.stat()
+            self.assertEqual((after_dir.st_uid,after_dir.st_gid,stat.S_IMODE(after_dir.st_mode)),(before_dir.st_uid,before_dir.st_gid,0o750))
+            self.assertEqual((after_file.st_uid,after_file.st_gid,stat.S_IMODE(after_file.st_mode)),(before_file.st_uid,before_file.st_gid,0o640))
+            self.assertTrue(os.access(bundle,os.R_OK|os.X_OK))
+            self.assertTrue(os.access(child,os.R_OK))
+            if xattr_supported: self.assertEqual(os.getxattr(child,'user.cfi-test'),b'preserve-me')
+            self.assertFalse((bundle/'extra.json').exists())
+            with self.assertRaisesRegex(RuntimeError,'already exists'):
+                config_recovery.backup(bundle,state,'permission-case')
+
+    def test_failed_recovery_staging_and_tampered_snapshot_preserve_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); state=root/'state'; target=root/'dashboards'; target.mkdir()
+            (target/'one.json').write_text('old')
+            config_recovery.backup(target,state,'atomic-case')
+            (target/'one.json').write_text('new')
+            with mock.patch.object(config_recovery,'_copy_node',side_effect=OSError('simulated staging failure')):
+                with self.assertRaisesRegex(OSError,'simulated staging failure'):
+                    config_recovery.restore(target,state,'atomic-case')
+            self.assertEqual((target/'one.json').read_text(),'new')
+            self.assertTrue(config_recovery._snapshot_path(state,'atomic-case').exists())
+            snap=config_recovery._snapshot_path(state,'atomic-case')
+            (snap/'object'/'one.json').write_text('tampered')
+            with self.assertRaisesRegex(RuntimeError,'content or metadata digest mismatch'):
+                config_recovery.restore(target,state,'atomic-case')
+            self.assertEqual((target/'one.json').read_text(),'new')
+
+    def test_directory_exchange_failure_exchanges_back_without_losing_live_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); state=root/'state'; target=root/'dashboards'; target.mkdir()
+            (target/'one.json').write_text('before')
+            config_recovery.backup(target,state,'exchange-case')
+            (target/'one.json').write_text('live candidate')
+            real_manifest=config_recovery._tree_manifest
+            calls={'count':0}
+            def fail_after_exchange(path):
+                calls['count']+=1
+                if calls['count']==3: raise RuntimeError('injected post-exchange validation failure')
+                return real_manifest(path)
+            with mock.patch.object(config_recovery,'_tree_manifest',side_effect=fail_after_exchange):
+                with self.assertRaisesRegex(RuntimeError,'post-exchange'):
+                    config_recovery.restore(target,state,'exchange-case')
+            self.assertEqual((target/'one.json').read_text(),'live candidate')
+            self.assertTrue(config_recovery._snapshot_path(state,'exchange-case').exists())
+
+    def test_recovery_rejects_symlink_sources_and_atomically_publishes_dashboard_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); real=root/'real'; real.mkdir(); (real/'a.json').write_text('new')
+            link=root/'linked'; link.symlink_to(real, target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError,'symlink'):
+                config_recovery.backup(link,root/'state','link-case')
+            destination=root/'published'; destination.mkdir(); (destination/'old.json').write_text('old')
+            config_recovery.atomic_publish(real,destination)
+            self.assertEqual((destination/'a.json').read_text(),'new')
+            self.assertFalse((destination/'old.json').exists())
+            self.assertFalse(real.exists())
 
     def test_fix03_config_backup_restore_and_absent_path_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -232,7 +423,9 @@ class AnalyticsSyncTests(unittest.TestCase):
         self.assertIn("ReadWritePaths=%h/.local/share/cfi-aqm /var/lib/cfi-aqm-staging", snapshot_unit)
         self.assertIn('mode=ro', SNAPSHOT_SCRIPT.read_text())
         pipeline = SCRIPT.with_name("cfi-aqm-analytics-pipeline.service").read_text()
-        self.assertLess(pipeline.index("start cfi-aqm-snapshot.service"), pipeline.index("start cfi-aqm-analytics-sync.service"))
+        self.assertIn("ExecStart=/usr/bin/python3 /usr/local/lib/cfi-aqm/run_analytics_pipeline.py", pipeline)
+        self.assertIn("cfi-aqm-snapshot.service", RUNNER_SCRIPT.read_text())
+        self.assertIn("cfi-aqm-analytics-sync.service", RUNNER_SCRIPT.read_text())
         timer = SCRIPT.with_name("cfi-aqm-analytics-sync.timer").read_text()
         self.assertIn("Unit=cfi-aqm-analytics-pipeline.service", timer)
         install_service = SCRIPT.with_name("grafana-admin-install.sh").read_text()
@@ -294,7 +487,7 @@ class AnalyticsSyncTests(unittest.TestCase):
             self.assertEqual(result["counts"]["sample_revision"], 1)
             c = sqlite3.connect(target)
             self.assertEqual(c.execute("SELECT sample_id,payload_digest FROM sample_revision").fetchone(), (7, "digest"))
-            self.assertEqual(c.execute("SELECT source_time_status FROM sample_revision").fetchone()[0], "unambiguous_local_time")
+            self.assertEqual(c.execute("SELECT source_time_status FROM sample_revision").fetchone()[0], "timezone_unconfirmed")
             self.assertEqual(c.execute("SELECT numeric_value FROM observation").fetchone()[0], 12.5)
             names = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertNotIn("event", names)
@@ -317,9 +510,11 @@ class AnalyticsSyncTests(unittest.TestCase):
                         c.execute(sql).fetchall()
                         c.close()
 
-    def test_dst_ambiguity_and_nonexistent_times_are_not_invented(self):
-        self.assertEqual(syncmod.classify_source_time("25-10-2026 02:30:00"), (None, "ambiguous_local_time"))
-        self.assertEqual(syncmod.classify_source_time("29-03-2026 02:30:00"), (None, "nonexistent_local_time"))
+    def test_source_timezone_is_not_assumed_for_ambiguous_or_ordinary_wall_times(self):
+        for value in ("25-10-2026 02:30:00", "29-03-2026 02:30:00", "30-12-2026 10:30:00"):
+            self.assertEqual(syncmod.classify_source_time(value), (None, "timezone_unconfirmed"))
+        self.assertEqual(syncmod.classify_source_time("not a source time"), (None, "unparsed"))
+        self.assertEqual(syncmod.source_time_local_order("30-12-2026 10:30:00"), "2026-12-30 10:30:00")
 
     def test_readonly_preflight_checks_archive_without_mutating_database(self):
         with tempfile.TemporaryDirectory() as tmp:

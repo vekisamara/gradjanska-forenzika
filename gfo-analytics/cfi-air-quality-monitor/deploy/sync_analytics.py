@@ -11,7 +11,6 @@ import sqlite3
 import tempfile
 import datetime as dt
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 RAW_PENDING_GRACE_SECONDS = 600
 
@@ -23,7 +22,7 @@ CREATE TABLE acquisition(acquisition_id TEXT PRIMARY KEY, source_id TEXT NOT NUL
 CREATE TABLE sample_revision(sample_id INTEGER PRIMARY KEY, station_id TEXT NOT NULL,
  period TEXT NOT NULL, source_time_raw TEXT, payload_digest TEXT NOT NULL,
  parser_version TEXT NOT NULL, first_seen_utc TEXT NOT NULL,
- source_time_utc TEXT, source_time_status TEXT NOT NULL);
+ source_time_utc TEXT, source_time_status TEXT NOT NULL, source_time_local_order TEXT);
 CREATE TABLE observation(sample_id INTEGER NOT NULL, field TEXT NOT NULL,
  raw_value TEXT, numeric_value REAL, unit TEXT, PRIMARY KEY(sample_id,field));
 CREATE TABLE sample_acquisition(sample_id INTEGER NOT NULL, acquisition_id TEXT NOT NULL,
@@ -41,23 +40,21 @@ CONTRACT_STATUSES = {"CONFIRMED", "UNCONFIRMED", "CONFLICTING", "NOT AVAILABLE"}
 
 
 def classify_source_time(value):
+    """Keep naive source wall time unconverted until its timezone contract is documented."""
+    try:
+        dt.datetime.strptime(value, "%d-%m-%Y %H:%M:%S")
+    except (TypeError, ValueError):
+        return None, "unparsed"
+    return None, "timezone_unconfirmed"
+
+
+def source_time_local_order(value):
+    """Normalize a parseable wall-clock label for ordering only; never treat it as UTC."""
     try:
         local = dt.datetime.strptime(value, "%d-%m-%Y %H:%M:%S")
     except (TypeError, ValueError):
-        return None, "unparsed"
-    zone = ZoneInfo("Europe/Sarajevo")
-    candidates = []
-    for fold in (0, 1):
-        aware = local.replace(tzinfo=zone, fold=fold)
-        if aware.astimezone(dt.timezone.utc).astimezone(zone).replace(tzinfo=None) == local:
-            stamp = aware.astimezone(dt.timezone.utc).isoformat(timespec="seconds")
-            if stamp not in candidates:
-                candidates.append(stamp)
-    if not candidates:
-        return None, "nonexistent_local_time"
-    if len(candidates) > 1:
-        return None, "ambiguous_local_time"
-    return candidates[0], "unambiguous_local_time"
+        return None
+    return local.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def load_measurement_contract(path: Path = CONTRACT_PATH):
@@ -112,8 +109,8 @@ def sync(source: Path, target: Path, data: Path | None = None, contract_path: Pa
                     placeholders = ",".join("?" for _ in columns.split(","))
                     dst.executemany(f"INSERT INTO {table} VALUES({placeholders})", rows)
                 revisions = snapshot.execute("SELECT sample_id,station_id,period,source_time_raw,payload_digest,parser_version,first_seen_utc FROM sample_revision").fetchall()
-                dst.executemany("INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?,?,?)", [
-                    (*row, *classify_source_time(row[3])) for row in revisions
+                dst.executemany("INSERT INTO sample_revision VALUES(?,?,?,?,?,?,?,?,?,?)", [
+                    (*row, *classify_source_time(row[3]), source_time_local_order(row[3])) for row in revisions
                 ])
                 dst.execute("CREATE INDEX sample_station_period ON sample_revision(station_id,period)")
                 dst.execute("CREATE INDEX acquisition_completed ON acquisition(completed_at_utc)")

@@ -60,7 +60,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "FIXED STATION — Borik latest observations (ignores dashboard time range)",
+      "title": "FIXED STATION — Borik latest by source wall-time label (timezone unconfirmed; ignores range)",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -77,8 +77,8 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH ranked AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,r.period,r.source_time_raw,r.source_time_utc,r.source_time_status,\n        r.first_seen_utc,r.payload_digest,r.sample_id,o.field,o.raw_value,o.numeric_value,\n        mc.measurement_unit,mc.confirmation_status,mc.averaging_period,\n        (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) AS last_acquired_at_utc,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) DESC,\n          r.sample_id DESC) AS latest_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id='bl-borik'\n)\nSELECT station,station_id,field AS pollutant,numeric_value AS raw_numeric_value,\n       CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN measurement_unit ELSE 'UNIT/PERIOD NOT CONFIRMED' END AS unit_label,\n       confirmation_status AS unit_status,averaging_period,source_time_raw,source_time_utc,source_time_status,\n       CASE WHEN source_time_utc IS NULL THEN NULL ELSE CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',source_time_utc) AS INTEGER) END AS observation_age_seconds,\n       CASE WHEN source_time_utc IS NULL THEN 'unknown source time'\n            WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',source_time_utc) AS INTEGER)>900 THEN 'stale > 15 min'\n            WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',source_time_utc) AS INTEGER)<-300 THEN 'future > 5 min; clock/time issue'\n            ELSE 'within 15 min' END AS freshness,\n       last_acquired_at_utc,first_seen_utc,payload_digest,sample_id\nFROM ranked WHERE latest_rank=1 ORDER BY station,field",
-          "queryText": "WITH ranked AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,r.period,r.source_time_raw,r.source_time_utc,r.source_time_status,\n        r.first_seen_utc,r.payload_digest,r.sample_id,o.field,o.raw_value,o.numeric_value,\n        mc.measurement_unit,mc.confirmation_status,mc.averaging_period,\n        (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) AS last_acquired_at_utc,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) DESC,\n          r.sample_id DESC) AS latest_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id='bl-borik'\n)\nSELECT station,station_id,field AS pollutant,numeric_value AS raw_numeric_value,\n       CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN measurement_unit ELSE 'UNIT/PERIOD NOT CONFIRMED' END AS unit_label,\n       confirmation_status AS unit_status,averaging_period,source_time_raw,source_time_utc,source_time_status,\n       CASE WHEN source_time_utc IS NULL THEN NULL ELSE CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',source_time_utc) AS INTEGER) END AS observation_age_seconds,\n       CASE WHEN source_time_utc IS NULL THEN 'unknown source time'\n            WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',source_time_utc) AS INTEGER)>900 THEN 'stale > 15 min'\n            WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',source_time_utc) AS INTEGER)<-300 THEN 'future > 5 min; clock/time issue'\n            ELSE 'within 15 min' END AS freshness,\n       last_acquired_at_utc,first_seen_utc,payload_digest,sample_id\nFROM ranked WHERE latest_rank=1 ORDER BY station,field",
+          "rawQueryText": "WITH candidates AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        r.period,r.source_time_raw,r.source_time_utc,r.source_time_status,r.source_time_local_order,\n        r.first_seen_utc,r.payload_digest,r.sample_id,o.field,o.raw_value,o.numeric_value,\n        mc.measurement_unit,mc.confirmation_status,mc.averaging_period,\n        (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) AS last_received_at_utc,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          CASE WHEN r.source_time_local_order IS NOT NULL THEN 1 ELSE 0 END DESC,\n          r.source_time_local_order DESC,r.sample_id DESC) AS latest_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id='bl-borik'\n)\nSELECT station,station_id,field AS pollutant,numeric_value AS raw_numeric_value,\n       CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN measurement_unit ELSE 'UNIT/PERIOD NOT CONFIRMED' END AS unit_label,\n       COALESCE(confirmation_status,'NOT AVAILABLE') AS unit_status,averaging_period,\n       source_time_raw,source_time_local_order,source_time_utc,source_time_status,\n       NULL AS observation_age_seconds,'not assessable: source timezone unconfirmed' AS freshness,\n       last_received_at_utc,first_seen_utc,payload_digest,sample_id\nFROM candidates WHERE latest_rank=1 ORDER BY station,field",
+          "queryText": "WITH candidates AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        r.period,r.source_time_raw,r.source_time_utc,r.source_time_status,r.source_time_local_order,\n        r.first_seen_utc,r.payload_digest,r.sample_id,o.field,o.raw_value,o.numeric_value,\n        mc.measurement_unit,mc.confirmation_status,mc.averaging_period,\n        (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) AS last_received_at_utc,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          CASE WHEN r.source_time_local_order IS NOT NULL THEN 1 ELSE 0 END DESC,\n          r.source_time_local_order DESC,r.sample_id DESC) AS latest_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id='bl-borik'\n)\nSELECT station,station_id,field AS pollutant,numeric_value AS raw_numeric_value,\n       CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN measurement_unit ELSE 'UNIT/PERIOD NOT CONFIRMED' END AS unit_label,\n       COALESCE(confirmation_status,'NOT AVAILABLE') AS unit_status,averaging_period,\n       source_time_raw,source_time_local_order,source_time_utc,source_time_status,\n       NULL AS observation_age_seconds,'not assessable: source timezone unconfirmed' AS freshness,\n       last_received_at_utc,first_seen_utc,payload_digest,sample_id\nFROM candidates WHERE latest_rank=1 ORDER BY station,field",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -91,11 +91,11 @@
         },
         "overrides": []
       },
-      "description": "This panel is fixed to Borik and is intentionally not affected by the station selector or time range."
+      "description": "Latest by parseable source wall-clock label, with deterministic sample revision tie-break; reacquisition time cannot make an older observation latest. Source timezone is unconfirmed, so observation age is NOT ASSESSED. First-seen and last-received times remain separate."
     },
     {
       "id": 2,
-      "title": "Station-separated latest observation and freshness — selected stations",
+      "title": "Latest first-seen payload age and station availability — source observation age NOT ASSESSED",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -112,8 +112,8 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,MAX(r.source_time_utc) AS latest_source_time_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_utc IS NOT NULL THEN o.field END) AS fields_with_utc,\n        COUNT(DISTINCT o.field) AS numeric_fields,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_source_time_utc,latest_acquisition_utc,numeric_fields,fields_with_utc,\n CASE WHEN latest_source_time_utc IS NULL THEN NULL ELSE CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_source_time_utc) AS INTEGER) END AS latest_observation_age_seconds,\n CASE WHEN latest_source_time_utc IS NULL THEN 'unknown source time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_source_time_utc) AS INTEGER)>900 THEN 'stale > 15 min'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_source_time_utc) AS INTEGER)<-300 THEN 'future > 5 min; clock/time issue'\n      ELSE 'within 15 min' END AS freshness\nFROM station_last ORDER BY station",
-          "queryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,MAX(r.source_time_utc) AS latest_source_time_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_utc IS NOT NULL THEN o.field END) AS fields_with_utc,\n        COUNT(DISTINCT o.field) AS numeric_fields,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_source_time_utc,latest_acquisition_utc,numeric_fields,fields_with_utc,\n CASE WHEN latest_source_time_utc IS NULL THEN NULL ELSE CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_source_time_utc) AS INTEGER) END AS latest_observation_age_seconds,\n CASE WHEN latest_source_time_utc IS NULL THEN 'unknown source time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_source_time_utc) AS INTEGER)>900 THEN 'stale > 15 min'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_source_time_utc) AS INTEGER)<-300 THEN 'future > 5 min; clock/time issue'\n      ELSE 'within 15 min' END AS freshness\nFROM station_last ORDER BY station",
+          "rawQueryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        MAX(r.first_seen_utc) AS latest_first_seen_utc,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' THEN o.field END) AS wall_time_fields,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' THEN o.field END) AS unparsed_time_fields,\n        COUNT(DISTINCT o.field) AS numeric_fields\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_first_seen_utc,latest_acquisition_utc,numeric_fields,wall_time_fields,unparsed_time_fields,\n CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER) AS first_seen_age_seconds,\n CASE WHEN latest_first_seen_utc IS NULL THEN 'unknown first-seen time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)>900 THEN 'stale by first-seen time (>15m heuristic)'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)<-300 THEN 'future first-seen time; clock issue'\n      ELSE 'recent by first-seen time (source age not assessed)' END AS freshness\nFROM station_last ORDER BY station",
+          "queryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        MAX(r.first_seen_utc) AS latest_first_seen_utc,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' THEN o.field END) AS wall_time_fields,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' THEN o.field END) AS unparsed_time_fields,\n        COUNT(DISTINCT o.field) AS numeric_fields\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_first_seen_utc,latest_acquisition_utc,numeric_fields,wall_time_fields,unparsed_time_fields,\n CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER) AS first_seen_age_seconds,\n CASE WHEN latest_first_seen_utc IS NULL THEN 'unknown first-seen time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)>900 THEN 'stale by first-seen time (>15m heuristic)'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)<-300 THEN 'future first-seen time; clock issue'\n      ELSE 'recent by first-seen time (source age not assessed)' END AS freshness\nFROM station_last ORDER BY station",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -125,11 +125,12 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "description": "Endpoint/acquisition availability and first-seen age are separate from source-observation freshness. Source timezone is unconfirmed; first-seen age is a monitoring heuristic, not source observation age."
     },
     {
       "id": 3,
-      "title": "PM2.5 — source time, raw numeric value; unit unconfirmed",
+      "title": "PM2.5 — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -148,8 +149,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='PM2.5'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='PM2.5'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM2.5' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM2.5' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -169,7 +170,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -238,7 +240,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -253,7 +255,7 @@
     },
     {
       "id": 4,
-      "title": "PM10 — source time, raw numeric value; unit unconfirmed",
+      "title": "PM10 — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -272,8 +274,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='PM10'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='PM10'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM10' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM10' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -293,7 +295,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -362,7 +365,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -377,7 +380,7 @@
     },
     {
       "id": 5,
-      "title": "NO2 — source time, raw numeric value; unit unconfirmed",
+      "title": "NO2 — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -396,8 +399,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='NO2'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='NO2'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -417,7 +420,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -486,7 +490,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -501,7 +505,7 @@
     },
     {
       "id": 6,
-      "title": "SO2 — source time, raw numeric value; unit unconfirmed",
+      "title": "SO2 — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -520,8 +524,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='SO2'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='SO2'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='SO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='SO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -541,7 +545,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -610,7 +615,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -625,7 +630,7 @@
     },
     {
       "id": 7,
-      "title": "CO — source time, raw numeric value; unit unconfirmed",
+      "title": "CO — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -644,8 +649,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='CO'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='CO'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='CO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='CO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -665,7 +670,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -734,7 +740,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -749,7 +755,7 @@
     },
     {
       "id": 8,
-      "title": "O3 — source time, raw numeric value; unit unconfirmed",
+      "title": "O3 — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -768,8 +774,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='O3'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='O3'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='O3' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='O3' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -789,7 +795,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -858,7 +865,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -873,7 +880,7 @@
     },
     {
       "id": 9,
-      "title": "NO — source time, raw numeric value; unit unconfirmed",
+      "title": "NO — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -892,8 +899,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='NO'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='NO'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -913,7 +920,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -982,7 +990,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -997,7 +1005,7 @@
     },
     {
       "id": 10,
-      "title": "soot — source time, raw numeric value; unit unconfirmed",
+      "title": "soot — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -1016,8 +1024,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='soot'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='soot'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='soot' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='soot' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -1037,7 +1045,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -1106,7 +1115,7 @@
           }
         ]
       },
-      "description": "One stable series per station. Uses only unambiguous source observation UTC; repeated acquisition links are excluded. No unit conversion or health threshold. A NULL plot break marks gaps >15 minutes and is not an observation.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -1121,7 +1130,7 @@
     },
     {
       "id": 20,
-      "title": "Temperature — source time; unit/convention unconfirmed",
+      "title": "Temperature — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -1140,8 +1149,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='temperature'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='temperature'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='temperature' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='temperature' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -1161,7 +1170,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -1230,7 +1240,7 @@
           }
         ]
       },
-      "description": "Raw source field only. No conversions, wind rose, meteorological correlation, or cross-station numeric differences are presented while semantics are unconfirmed.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -1245,7 +1255,7 @@
     },
     {
       "id": 21,
-      "title": "Humidity — source time; unit/convention unconfirmed",
+      "title": "Humidity — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -1264,8 +1274,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='humidity'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='humidity'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='humidity' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='humidity' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -1285,7 +1295,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -1354,7 +1365,7 @@
           }
         ]
       },
-      "description": "Raw source field only. No conversions, wind rose, meteorological correlation, or cross-station numeric differences are presented while semantics are unconfirmed.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -1369,7 +1380,7 @@
     },
     {
       "id": 22,
-      "title": "Pressure — source time; unit/convention unconfirmed",
+      "title": "Pressure — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -1388,8 +1399,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='pressure'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='pressure'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='pressure' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='pressure' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -1409,7 +1420,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -1478,7 +1490,7 @@
           }
         ]
       },
-      "description": "Raw source field only. No conversions, wind rose, meteorological correlation, or cross-station numeric differences are presented while semantics are unconfirmed.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -1493,7 +1505,7 @@
     },
     {
       "id": 23,
-      "title": "Wind speed — source time; unit/convention unconfirmed",
+      "title": "Wind speed — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -1512,8 +1524,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='wind_speed'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='wind_speed'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_speed' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_speed' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -1533,7 +1545,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -1602,7 +1615,7 @@
           }
         ]
       },
-      "description": "Raw source field only. No conversions, wind rose, meteorological correlation, or cross-station numeric differences are presented while semantics are unconfirmed.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,
@@ -1617,7 +1630,7 @@
     },
     {
       "id": 24,
-      "title": "Wind direction (raw numeric; convention unconfirmed) — source time; unit/convention unconfirmed",
+      "title": "Wind direction (raw numeric; convention unconfirmed) — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -1636,8 +1649,8 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='wind_direction'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
-          "queryText": "WITH revisions AS (\n SELECT r.station_id, r.source_time_utc, r.sample_id, o.numeric_value,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,r.period,r.source_time_utc,o.field ORDER BY r.sample_id DESC) AS revision_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_status='unambiguous_local_time'\n   AND r.source_time_utc IS NOT NULL AND o.field='wind_direction'\n   AND r.station_id IN (${station:sqlstring})\n), points AS (\n SELECT CAST(strftime('%s',source_time_utc) AS INTEGER) AS time,\n        CASE station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE station_id END AS metric, numeric_value AS value\n FROM revisions WHERE revision_rank=1 AND numeric_value IS NOT NULL\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time\n FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time >= CAST(${__from}/1000 AS INTEGER) AND time <= CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER) AS time,metric,NULL AS value FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY metric,time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_direction' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_direction' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -1657,7 +1670,8 @@
             "fillOpacity": 12,
             "spanNulls": false,
             "connectNulls": false,
-            "showPoints": "never"
+            "showPoints": "always",
+            "pointSize": 3
           }
         },
         "overrides": [
@@ -1726,7 +1740,7 @@
           }
         ]
       },
-      "description": "Raw source field only. No conversions, wind rose, meteorological correlation, or cross-station numeric differences are presented while semantics are unconfirmed.",
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
       "options": {
         "legend": {
           "showLegend": true,

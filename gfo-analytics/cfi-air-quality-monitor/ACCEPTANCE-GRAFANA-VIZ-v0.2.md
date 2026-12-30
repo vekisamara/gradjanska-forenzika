@@ -5,24 +5,26 @@
 - Branch: `dev/cfi-aqm-viz-002`
 - Runtime deployment: **not performed**
 - Phase 0 baseline: `VIZ-BASELINE-v0.2.md`
+- Corrective review response: `VIZ-002-FIX01-ACCEPTANCE.md`
 - Methods: `ANALYTICAL-METHODS-v0.2.md`
-- Deploy/rollback: `GRAFANA-VIZ-v0.2.md`
 
-## Acceptance matrix
+## Candidate acceptance matrix
 
 | Area | Candidate evidence | Status |
 |---|---|---|
-| Evidence acquisition and source/RAW preservation | Candidate changes only sanitized analytics transformation, measurement register, dashboard files, tests, and admin scripts; no collector units or evidence paths are changed | PASS by diff review; runtime state still needs admin preflight |
-| Stable pollutant series identity and source-time axis | SQL returns UTC epoch `time`, stable station metric, numeric value; raw timestamp is absent from series labels | PASS in synthetic SQLite execution |
-| Duplicate acquisition handling | Trends deduplicate source revisions without joining acquisition links; diagnostics retain links | PASS in synthetic query execution |
-| Significant gaps | SQL adds NULL delimiter after gaps greater than 900 seconds; no imputation | PASS in synthetic query execution |
-| DST and ambiguous source timestamps | ambiguous/nonexistent wall times remain without UTC; excluded from source-time charts | PASS in existing unit tests |
-| Station selection and time-range filtering | SQL expands one, multiple and All selections; all dashboard target SQL executes on synthetic schema | PASS in SQLite; Grafana API interpolation still needs runtime smoke test |
-| Units and thresholds | Register marks current fields UNCONFIRMED; no thresholds/conversions in dashboards | PASS by register and query inspection |
-| Datasource runtime execution | Current Grafana returned 401 without credentials during Phase 0 audit | PENDING administrator validation |
-| Runtime integrity/timers and actual chart rendering | Not verifiable without host administrator/service-account access | PENDING administrator validation |
-| Rollback | Root-only snapshots of transform/register/dashboard directory; no collector/evidence paths in scripts | PASS by script/test inspection; runtime rollback not exercised |
+| Evidence acquisition and source/RAW preservation | Changes affect sanitized analytics and dashboards; no collector units or evidence paths are changed | PASS by diff review; host state **NOT ASSESSED** |
+| Stable station series and global timestamp order | One stable metric per station; results ordered `time,metric`; single-point markers configured visible | PASS in synthetic SQLite/JSON checks; actual plugin frames **NOT ASSESSED** |
+| Source time semantics | Source zone is unconfirmed; no source UTC instant is invented. Charts use labelled first-seen time; latest table age is not assessed | PASS for conservative handling; source/operator contract **NOT ASSESSED** |
+| Duplicate acquisition handling and corrections | Trend SQL does not join acquisition links; separate revisions remain visible. Latest selection uses parseable source wall label and deterministic revision, not last reacquisition | PASS in synthetic query tests |
+| Acquisition diagnostics and repeated links | `julianday()` filters support UTC `Z`, offsets, fractions and inclusive bounds | PASS with exact same-day/cross-midnight synthetic results; Grafana API frame **NOT ASSESSED** |
+| Coverage | Window is first-seen time; timezone-unconfirmed and unparsed labels counted separately | PASS with exact synthetic counts |
+| Gap behavior | NULL delimiter is a 900-second operational heuristic, with no interpolation | PASS in synthetic query tests; publication cadence **NOT ASSESSED** |
+| Units and thresholds | All 42 register entries are `UNCONFIRMED`; no threshold or conversion is enabled | PASS by register and query inspection |
+| Recovery | Owner/group/mode/xattrs and contents validated; staged atomic restore and unique snapshots | PASS in isolated tests; live rollback **NOT ASSESSED** |
+| Analytics serialization and fresh-generation verification | Shared pipeline lock plus schema/integrity/contract-count check | PASS by code/test review; systemd runtime **NOT ASSESSED** |
+| Authenticated Grafana query/rendering | Credentials and target runtime unavailable to this session | **NOT ASSESSED** |
+| Timers, RAW manifest and host health | Not checked on target | **NOT ASSESSED** |
 
-## Remaining limitations
+## Deferred scope
 
-The live endpoint response does not supply unit and averaging-period metadata, so charted values remain raw numeric observations. Wind measurements also lack confirmed unit and direction convention; no wind rose or quantitative meteorological association is shown. Source time labels that are ambiguous or invalid are diagnostic-only and excluded from UTC trend charts. Runtime Grafana data-frame execution and the live post-deploy host state are not claimed as tested.
+Rolling averages, spatial differential/heatmaps, verified thresholds, external meteorology, and pollution/wind roses are not delivered or accepted. Runtime Grafana data-frame execution and the live post-deploy host state are not claimed as tested. See the corrective review response for each finding and owner-side steps.

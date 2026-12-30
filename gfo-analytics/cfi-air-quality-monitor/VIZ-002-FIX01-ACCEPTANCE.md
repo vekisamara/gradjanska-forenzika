@@ -1,4 +1,4 @@
-# CFI-AQM-VIZ-002-FIX02 — Review response and acceptance procedure
+# CFI-AQM-VIZ-002-FIX02/FIX03 — Review response and transition validation
 
 ## Review disposition
 
@@ -8,7 +8,7 @@ No privileged deployment or production rollback was run. Runtime acceptance is *
 |---|---|---|
 | P0-1: rollback lost owner/group/ACL metadata and removed destination before copy | Recovery helper now copies owner, group, mode, xattrs/ACLs and content into a sibling staging object; validates the snapshot digest; then atomically replaces files or atomically exchanges directories. Absent paths are recorded. | Recovery tests cover UID/GID/mode, read access, absent path, injected staging failure preserving destination, tampered snapshot rejection, symlink rejection, and atomic dashboard tree publish. Runtime rollback: **NOT ASSESSED**. |
 | P0-2: privileged scripts trusted caller-writable tree, did not pin/verify payload, reused backup marker | Deploy/rollback require host `dva`, exact full reviewed commit, clean root-controlled staging, exact origin, no symlink components, SHA-256 payload manifest, and a unique root-only per-run snapshot. Snapshot identity and metadata digests are checked before restore. | Static/security tests and clean-tree/shell checks: PASS. Privileged execution: **NOT ASSESSED**. No sudoers changes. |
-| P0-3: deployment could race analytics pipeline, reported false success, swallowed restore failures | A fixed runner and administrator deployment use the root-controlled no-follow lock and the timer-stop/runtime-mask/drain transition gate; FIX02 records explicit approval for the maintenance pause and automatic install recovery. Deployment validates a fresh completion timestamp, SQLite integrity, required schema, 42 contract rows and ownership/mode before dashboard publication. | Unit/query tests and script checks: PASS. systemd operation and live datasource verification: **NOT ASSESSED**. |
+| P0-3: deployment could race analytics pipeline, reported false success, swallowed restore failures | A fixed runner and administrator deployment use the root-controlled no-follow lock, timer stop, last-ordered root-owned `ExecCondition` transition gate and active/pending-job drain. FIX02 records explicit approval for the maintenance pause and automatic install recovery. Deployment validates a fresh completion timestamp, SQLite integrity, required schema, 42 contract rows and ownership/mode before dashboard publication. | Unit/query tests and script checks: PASS. Disposable user-manager transition test: PASS. Effective target-manager properties and live datasource: **NOT ASSESSED**. |
 | P0-4: diagnostics/repeat panels compared ISO strings to `datetime()` | Acquisition range filters now compare `julianday()` values, supporting `Z`, numeric offsets, fractional seconds, inclusive endpoints, and cross-midnight windows. | Exact synthetic result tests cover same-day and cross-midnight diagnostics and repeated links: PASS. Grafana API frame result: **NOT ASSESSED**. |
 | P0-5: latest rows ranked by last acquisition | Latest value selection now prioritizes parseable source wall-clock label then deterministic sample revision; acquisition timestamps are displayed separately. Invalid labels cannot supersede parseable labels. No conversion to UTC is made until source timezone semantics are confirmed. | Regression test covers stale repeat, invalid time, and same-wall-time revision tie-break: PASS. Source-timezone contract remains **NOT ASSESSED**. |
 | Additional: trend rows regressed globally by station grouping | Trend SQL orders globally by `time, metric`; metric identity stays stable and a NULL delimiter still marks large first-seen gaps. | Exact ordered synthetic query results: PASS. Actual plugin frame, series color, NULL rendering and one-point visibility: **NOT ASSESSED**. |
@@ -22,9 +22,62 @@ No privileged deployment or production rollback was run. Runtime acceptance is *
 | Follow-up finding | FIX02 response | Verification/status |
 |---|---|---|
 | Shared lock could be replaced through the service-writable analytics directory; root redirection followed symlinks and truncated | Lock moved to `/var/lib/cfi-aqm-analytics-lock/pipeline.lock`, in a root-owned `0750` directory; lock is root:`cfi-aqm` `0440` (read-only; flock works on a read-only descriptor). A shared helper opens with `O_NOFOLLOW`, validates the actual descriptor (regular file, owner/group/mode, single link), and checks path/device/inode identity. No truncating open is used. | Symlink, no-truncation, inode replacement race, and competing invocation tests: PASS. Host permissions and service operation: **NOT ASSESSED**. |
-| Legacy timer/manual job could cross the deployment or rollback transition | With explicit approval, scripts stop the analytics timer, runtime-mask snapshot/sync/pipeline units, wait for active units to drain, make changes under the root-controlled lock, then unmask and resume pipeline/timer. Timeout leaves analytics timer stopped and units masked for owner-directed recovery. Existing timer unit files are not changed. | Isolated gate/order and concurrent runner tests: PASS. systemd runtime behavior: **NOT ASSESSED**. |
+| Legacy timer/manual job could cross the deployment or rollback transition | FIX03 stops the analytics timer, appends a unique root-owned gate drop-in under `/etc/systemd/user`, waits for active units and pending jobs to drain, makes changes under the root-controlled lock, then removes only its own gate and resumes pipeline/timer. The gate is an `ExecCondition` checked against a root-owned runtime marker. Existing unit files, masks, overrides, and unrelated drop-ins are preserved. Timeout leaves the timer stopped and transition gate installed for owner-directed recovery. | Disposable user-manager transition test: PASS. Effective target-manager properties and live restoration on `dva`: **NOT ASSESSED**. |
 | Automatic recovery authorization was implicit | Deployment now refuses to run without `--owner-approved-pause --owner-approved-auto-recovery`; these flags explicitly record owner authorization for temporary analytics pause and narrowly scoped automatic restoration. Manual rollback separately requires `--owner-approved-rollback --owner-approved-pause`. | CLI guard tests/static checks: PASS. No production action was run. |
 | Preflight used a root-only checkout and checksum path resolved from caller CWD | Keep reviewed deployment checkout root-only. Copy only `preflight_readonly.py` and `src/cfi_aqm.py` to a separate root-owned, `cfi-aqm`-group-readable `0750` directory, then invoke as the service user. Run SHA checking after `cd` to the project root; run `bash -n` in a loop. | Commands below corrected; production preflight: **NOT ASSESSED**. |
+
+## FIX03 — systemd transition validation
+
+### Review finding and implementation
+
+The follow-up review established that `/etc/systemd/user` is earlier in the user-unit load path than `/run/user/$UID/systemd/user`. A runtime mask symlink at the lower-priority path can therefore be shadowed by an administrator-installed service file. The previous deployment and rollback scripts no longer rely on `systemctl --user mask --runtime` or `unmask`.
+
+The narrow transition gate is installed only for these three analytics services:
+
+- `cfi-aqm-analytics-pipeline.service`
+- `cfi-aqm-snapshot.service`
+- `cfi-aqm-analytics-sync.service`
+
+It adds a unique, lexically last drop-in in each service's existing `/etc/systemd/user/*.service.d` directory, retaining every pre-existing unit and override. A root-owned `0600` marker in `/run` makes the added `ExecCondition` fail while the transition is active. The phase helper records the baseline `LoadState`, `FragmentPath`, and `UnitFileState`, verifies the effective `DropInPaths` and `ExecCondition` after each reload, and checks the marker and drop-in inode/content before removing only its own files. Both transition scripts inspect `ActiveState` and `list-jobs` before changing or restoring files. Existing masks cause a fail-closed refusal.
+
+### Isolated systemd test
+
+`tests/systemd_transition_acceptance.py` ran against the active disposable local user manager (systemd 257) using uniquely named temporary units and cleaned its exact files afterward. It reproduced all transition behaviors:
+
+1. Baseline service was loaded from the user config path and executed once.
+2. A symlink runtime mask in the lower-priority `systemd/user` path was shadowed: `LoadState=loaded` and `FragmentPath` remained the config service; a start executed the service body.
+3. A scoped, last-ordered `ExecCondition` drop-in left the unit loaded at the same `FragmentPath`, showed the gate in `DropInPaths`, and blocked both a manual start and a timer-triggered start (sentinel count unchanged).
+4. Removing the gate restored the original `LoadState`, `FragmentPath`, and `UnitFileState`; a timer-triggered service then executed.
+
+This is an isolated disposable-unit test on the local user manager, not a separate daemon and not evidence of the effective `cfi-aqm` manager state on `dva`.
+
+### Read-only `dva` preflight performed
+
+SSH read-only checks observed: hostname `dva`; Grafana service `active`; listener `192.168.101.136:3000`; `cfi-aqm` reports `Linger=yes`, `State=lingering`, `RuntimePath=/run/user/1001`; and the installed pipeline, snapshot, sync service and sync timer files exist as root-owned `0644` regular files under `/etc/systemd/user`. `systemd-analyze --user unit-paths` under the available `veki` account lists `/etc/systemd/user` before `/run/user/1000/systemd/user`.
+
+The authorized SSH account cannot inspect `cfi-aqm`'s user bus (`/run/user/1001/bus` is not visible in that session) and non-interactive sudo is unavailable. Therefore the following target-manager values remain **NOT ASSESSED**: effective `LoadState`, `FragmentPath`, `UnitFileState`, `DropInPaths`, `ExecCondition`, active state and pending jobs for the four analytics units; analytics timer/service restoration; and the service manager's unit-path output under `cfi-aqm`. No target unit was started, stopped, masked, reloaded, or modified.
+
+Run this read-only command as an administrator on `dva` to collect those missing values. It does not alter unit state:
+
+```sh
+CFI_UID="$(id -u cfi-aqm)"
+CFI_BUS="/run/user/$CFI_UID/bus"
+sudo -u cfi-aqm env XDG_RUNTIME_DIR="/run/user/$CFI_UID" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=$CFI_BUS" \
+  systemd-analyze --user unit-paths
+sudo -u cfi-aqm env XDG_RUNTIME_DIR="/run/user/$CFI_UID" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=$CFI_BUS" \
+  systemctl --user show \
+  cfi-aqm-analytics-pipeline.service cfi-aqm-snapshot.service \
+  cfi-aqm-analytics-sync.service cfi-aqm-analytics-sync.timer \
+  -p Id -p LoadState -p FragmentPath -p UnitFileState -p ActiveState \
+  -p SubState -p Result -p Job -p DropInPaths -p ExecCondition
+sudo -u cfi-aqm env XDG_RUNTIME_DIR="/run/user/$CFI_UID" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=$CFI_BUS" \
+  systemctl --user list-jobs --no-pager
+```
+
+The deployment candidate itself verifies these unit properties before adding its gate and verifies the baseline after gate removal. These checks are not substitutes for collecting current target-manager evidence before an owner-authorized deployment.
 
 ## Repository verification
 

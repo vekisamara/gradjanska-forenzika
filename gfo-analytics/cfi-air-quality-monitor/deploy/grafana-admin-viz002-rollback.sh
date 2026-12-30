@@ -56,7 +56,7 @@ if not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o600:
 lines=f.read_text().splitlines()
 if f'commit={sys.argv[3]}' not in lines or f'snapshot_id={sys.argv[4]}' not in lines: raise SystemExit('snapshot identity or reviewed commit mismatch')
 PY
-for key in sync-script pipeline-runner lock-helper admin-phase measurement-contract dashboards pipeline-unit; do python3 "$RECOVERY" verify "$STATE_DIR" unused "$key" >/dev/null; done
+for key in sync-script pipeline-runner lock-helper admin-phase measurement-contract dashboards snapshot-unit sync-unit pipeline-unit; do python3 "$RECOVERY" verify "$STATE_DIR" unused "$key" >/dev/null; done
 [[ -S "$BUS_SOCKET" ]] || { echo "Missing cfi-aqm user manager bus at $BUS_SOCKET." >&2; exit 1; }
 run_cfi_systemctl() {
     sudo -u "$SERVICE_USER" env "XDG_RUNTIME_DIR=$RUNTIME_DIR" \
@@ -65,26 +65,34 @@ run_cfi_systemctl() {
 run_cfi_systemctl is-active --quiet cfi-aqm-analytics-sync.timer || { echo 'Analytics timer is not active; refusing rollback.' >&2; exit 1; }
 
 run_cfi_systemctl stop cfi-aqm-analytics-sync.timer
-run_cfi_systemctl mask --runtime cfi-aqm-snapshot.service cfi-aqm-analytics-sync.service cfi-aqm-analytics-pipeline.service
+run_locked_phase() {
+    /usr/bin/python3 "$LOCK_HELPER" run -- /usr/bin/python3 "$PHASE_HELPER" "$@"
+}
+run_locked_phase gate "$PROJECT_DIR" "$STATE_DIR" "$RECOVERY"
 for attempt in {1..120}; do
     active=0
     for unit in cfi-aqm-snapshot.service cfi-aqm-analytics-sync.service cfi-aqm-analytics-pipeline.service; do
-        state="$(run_cfi_systemctl show "$unit" --property=ActiveState --value)" || { echo "Could not inspect ActiveState for $unit; timer remains stopped and units masked." >&2; exit 1; }
+        state="$(run_cfi_systemctl show "$unit" --property=ActiveState --value)" || { echo "Could not inspect ActiveState for $unit; timer remains stopped and transition gates remain installed." >&2; exit 1; }
         case "$state" in
             active|activating|deactivating) active=1 ;;
             inactive|failed) ;;
-            *) echo "Unexpected ActiveState=$state for $unit; timer remains stopped and units masked." >&2; exit 1 ;;
+            *) echo "Unexpected ActiveState=$state for $unit; timer remains stopped and transition gates remain installed." >&2; exit 1 ;;
         esac
     done
+    jobs="$(run_cfi_systemctl list-jobs --no-legend --no-pager)" || { echo 'Could not inspect pending jobs; timer remains stopped and transition gates remain installed.' >&2; exit 1; }
+    for unit in cfi-aqm-snapshot.service cfi-aqm-analytics-sync.service cfi-aqm-analytics-pipeline.service; do
+        if awk -v unit="$unit" '$2 == unit {found=1} END {exit !found}' <<< "$jobs"; then active=1; fi
+    done
     [[ $active -eq 0 ]] && break
-    [[ $attempt -lt 120 ]] || { echo 'Analytics services did not drain; timer remains stopped and units masked.' >&2; exit 1; }
+    [[ $attempt -lt 120 ]] || { echo 'Analytics services did not drain; timer remains stopped and transition gates remain installed.' >&2; exit 1; }
     sleep 1
 done
 
-/usr/bin/python3 "$LOCK_HELPER" run -- /usr/bin/python3 "$PHASE_HELPER" restore "$PROJECT_DIR" "$STATE_DIR" "$RECOVERY"
-run_cfi_systemctl unmask cfi-aqm-snapshot.service cfi-aqm-analytics-sync.service cfi-aqm-analytics-pipeline.service
+run_locked_phase restore "$PROJECT_DIR" "$STATE_DIR" "$RECOVERY"
 run_cfi_systemctl start cfi-aqm-analytics-pipeline.service
+run_cfi_systemctl show cfi-aqm-analytics-pipeline.service --property=Result --value | grep -Fx success >/dev/null
 run_cfi_systemctl start cfi-aqm-analytics-sync.timer
+run_cfi_systemctl is-active --quiet cfi-aqm-analytics-sync.timer
 systemctl restart grafana-server
 systemctl is-active --quiet grafana-server
 echo "VIZ-002 artifacts restored from verified snapshot $SNAPSHOT_ID; snapshot retained. Collector and evidence files were not touched."

@@ -80,8 +80,10 @@ backup_one "$LIB_DIR/secure_pipeline_lock.py" lock-helper
 backup_one "$LIB_DIR/viz002_admin_phase.py" admin-phase
 backup_one "$LIB_DIR/measurement-contract-v0.2.csv" measurement-contract
 backup_one "$DASH_DIR" dashboards
+backup_one /etc/systemd/user/cfi-aqm-snapshot.service snapshot-unit
+backup_one /etc/systemd/user/cfi-aqm-analytics-sync.service sync-unit
 backup_one "$PIPELINE_UNIT" pipeline-unit
-for key in sync-script pipeline-runner lock-helper admin-phase measurement-contract dashboards pipeline-unit; do verify_one "$key"; done
+for key in sync-script pipeline-runner lock-helper admin-phase measurement-contract dashboards snapshot-unit sync-unit pipeline-unit; do verify_one "$key"; done
 printf 'commit=%s\nsnapshot_id=%s\ncreated_utc=%s\n' "$EXPECTED_COMMIT" "$SNAPSHOT_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$SNAPSHOT_DIR/complete"
 chmod 0600 "$SNAPSHOT_DIR/complete"
 
@@ -89,21 +91,26 @@ PAUSED=0
 SNAPSHOT_READY=1
 LOCK_READY=0
 DRAINED=0
+GATED=0
+FILES_SWITCHED=0
 resume_analytics() {
-    DRAINED=0
-    run_cfi_systemctl unmask cfi-aqm-snapshot.service cfi-aqm-analytics-sync.service cfi-aqm-analytics-pipeline.service
     run_cfi_systemctl start cfi-aqm-analytics-pipeline.service
     run_cfi_systemctl start cfi-aqm-analytics-sync.timer
+    run_cfi_systemctl is-active --quiet cfi-aqm-analytics-sync.timer
     PAUSED=0
     DRAINED=0
 }
 pause_and_drain() {
-    if [[ $PAUSED -eq 0 ]]; then
-        PAUSED=1
+    run_cfi_systemctl stop cfi-aqm-analytics-sync.timer
+    PAUSED=1
+    if [[ $GATED -eq 0 ]]; then
+        if [[ $FILES_SWITCHED -eq 1 ]]; then
+            run_locked_phase ungate "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY"
+        fi
+        run_locked_phase gate "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY"
+        GATED=1
     fi
     DRAINED=0
-    run_cfi_systemctl stop cfi-aqm-analytics-sync.timer
-    run_cfi_systemctl mask --runtime cfi-aqm-snapshot.service cfi-aqm-analytics-sync.service cfi-aqm-analytics-pipeline.service
     local attempt active unit
     for attempt in {1..120}; do
         active=0
@@ -115,10 +122,14 @@ pause_and_drain() {
                 *) echo "Unexpected ActiveState=$state for $unit; refusing to assume it drained." >&2; return 1 ;;
             esac
         done
+        jobs="$(run_cfi_systemctl list-jobs --no-legend --no-pager)" || return 1
+        for unit in cfi-aqm-snapshot.service cfi-aqm-analytics-sync.service cfi-aqm-analytics-pipeline.service; do
+            if awk -v unit="$unit" '$2 == unit {found=1} END {exit !found}' <<< "$jobs"; then active=1; fi
+        done
         if [[ $active -eq 0 ]]; then DRAINED=1; return 0; fi
         sleep 1
     done
-    echo 'Analytics services did not drain within 120 seconds; leaving timer stopped and units runtime-masked.' >&2
+    echo 'Analytics services did not drain within 120 seconds; leaving timer stopped and effective systemd gates installed.' >&2
     return 1
 }
 rollback_on_error() {
@@ -126,21 +137,29 @@ rollback_on_error() {
     trap - EXIT
     if [[ $rc -ne 0 && $SNAPSHOT_READY -eq 1 ]]; then
         echo "Deployment failed (status $rc); owner-authorized automatic recovery is enabled for this invocation." >&2
-        if [[ $DRAINED -eq 0 ]]; then pause_and_drain || recovery_rc=1; fi
-        if [[ $recovery_rc -eq 0 ]]; then
+        if [[ $DRAINED -eq 0 && $FILES_SWITCHED -eq 1 ]]; then
+            pause_and_drain || recovery_rc=1
+        elif [[ $DRAINED -eq 0 && $FILES_SWITCHED -eq 0 ]]; then
+            run_locked_phase ungate "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY" || recovery_rc=$?
+        fi
+        if [[ $recovery_rc -eq 0 && $FILES_SWITCHED -eq 1 ]]; then
             if [[ $LOCK_READY -eq 1 ]]; then
                 run_locked_phase restore "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY" || recovery_rc=$?
             else
                 CFI_AQM_MAINTENANCE_GATE=1 /usr/bin/python3 "$PHASE_HELPER" restore "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY" || recovery_rc=$?
             fi
         fi
-        if [[ $recovery_rc -eq 0 ]]; then
+        if [[ $recovery_rc -eq 0 && $FILES_SWITCHED -eq 1 ]]; then
             if ! resume_analytics; then
                 recovery_rc=1
-                pause_and_drain || recovery_rc=1
+                echo 'Restoration files recovered but the analytics timer could not be resumed; owner intervention is required.' >&2
             elif ! systemctl restart grafana-server; then
                 recovery_rc=1
             fi
+        elif [[ $recovery_rc -eq 0 ]]; then
+            run_cfi_systemctl start cfi-aqm-analytics-sync.timer || recovery_rc=$?
+            run_cfi_systemctl is-active --quiet cfi-aqm-analytics-sync.timer || recovery_rc=$?
+            if [[ $recovery_rc -eq 0 ]]; then PAUSED=0; fi
         fi
         if [[ $recovery_rc -ne 0 ]]; then
             echo "Automatic recovery did not complete. Timer remains paused where possible; preserve $SNAPSHOT_DIR and perform owner-directed recovery." >&2
@@ -150,15 +169,16 @@ rollback_on_error() {
 }
 trap rollback_on_error EXIT
 
-pause_and_drain
 [[ ! -L "$LOCK_DIR" ]] || { echo 'Shared pipeline lock directory is a symlink; refusing transition.' >&2; exit 1; }
 install -d -o root -g "$SERVICE_GROUP" -m 0750 "$LOCK_DIR"
-install -o root -g root -m 0644 "$LOCK_HELPER" "$LIB_DIR/.secure_pipeline_lock.py.new"
-mv -f "$LIB_DIR/.secure_pipeline_lock.py.new" "$LIB_DIR/secure_pipeline_lock.py"
-python3 "$LIB_DIR/secure_pipeline_lock.py" init
+python3 "$LOCK_HELPER" init
 LOCK_READY=1
+pause_and_drain
+FILES_SWITCHED=1
 run_locked_phase install "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY"
-resume_analytics
+run_locked_phase release-new "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY"
+GATED=0
+DRAINED=0
 STARTED_EPOCH="$(date -u +%s)"
 run_cfi_systemctl start cfi-aqm-analytics-pipeline.service
 
@@ -187,6 +207,9 @@ systemctl restart grafana-server
 systemctl is-active --quiet grafana-server
 GRAFANA_LISTENERS_AFTER="$(ss -H -ltn | awk '$4 ~ /:3000$/ {print $4}' | sort -u)"
 [[ "$GRAFANA_LISTENERS_AFTER" == "$GRAFANA_LISTENERS_BEFORE" ]] || { echo 'Grafana listener changed during deployment.' >&2; exit 1; }
+run_cfi_systemctl start cfi-aqm-analytics-sync.timer
+run_cfi_systemctl is-active --quiet cfi-aqm-analytics-sync.timer
+PAUSED=0
 trap - EXIT
 echo "Candidate files and sanitized analytics generation verified. Snapshot retained: $SNAPSHOT_ID"
 echo 'This script result is not runtime acceptance; authenticated Grafana queries/rendering remain owner-side checks.'

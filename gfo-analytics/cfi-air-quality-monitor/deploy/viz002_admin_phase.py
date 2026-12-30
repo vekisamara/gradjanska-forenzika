@@ -52,12 +52,14 @@ def atomic_install(source: Path, destination: Path, mode: int = 0o644) -> None:
 
 def install(project: Path, recovery: Path) -> None:
     require_inherited_lock()
-    atomic_install(project / "deploy/run_analytics_pipeline.py", LIB / "run_analytics_pipeline.py")
+    # Install the imported lock module before publishing a runner that imports it.
     atomic_install(project / "deploy/secure_pipeline_lock.py", LIB / "secure_pipeline_lock.py")
     atomic_install(project / "deploy/viz002_admin_phase.py", LIB / "viz002_admin_phase.py")
-    atomic_install(project / "deploy/cfi-aqm-analytics-pipeline.service", UNIT)
     atomic_install(project / "deploy/measurement-contract-v0.2.csv", LIB / "measurement-contract-v0.2.csv")
     atomic_install(project / "deploy/sync_analytics.py", LIB / "sync_analytics.py")
+    atomic_install(project / "deploy/run_analytics_pipeline.py", LIB / "run_analytics_pipeline.py")
+    # The unit is last so any manager reload sees all required executable files.
+    atomic_install(project / "deploy/cfi-aqm-analytics-pipeline.service", UNIT)
     user_systemctl("daemon-reload")
 
 

@@ -1,0 +1,817 @@
+{
+  "uid": "banja-luka-meteorological-reference",
+  "title": "CFI-AQM \u2014 Banja Luka Meteorological Reference",
+  "tags": [
+    "cfi-aqm",
+    "metar",
+    "lqbk"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5m",
+      "15m",
+      "30m",
+      "1h"
+    ],
+    "time_options": [
+      "1h",
+      "6h",
+      "24h",
+      "7d",
+      "30d"
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Latest temperature",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT temperature_c AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT temperature_c AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Latest LQBK source observation, independent of dashboard time range. Missing values remain NULL.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Latest RH (derived)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 1,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "humidity"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT relative_humidity_percent AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT relative_humidity_percent AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Latest LQBK source observation, independent of dashboard time range. Missing values remain NULL.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Latest dew point",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 2,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT dewpoint_c AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT dewpoint_c AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Latest LQBK source observation, independent of dashboard time range. Missing values remain NULL.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Latest wind speed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityms"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_speed_mps AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_speed_mps AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Latest LQBK source observation, independent of dashboard time range. Missing values remain NULL.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Latest wind gust",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityms"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_gust_mps AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_gust_mps AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Latest LQBK source observation, independent of dashboard time range. Missing values remain NULL.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Latest altimeter setting (AWC JSON hPa)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 1,
+        "y": 4,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurehpa"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT altimeter_hpa AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT altimeter_hpa AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "AWC JSON altim field, documented in hPa independent of raw Q#### / A#### encoding. This is the aerodrome altimeter setting, not station pressure.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Latest wind direction state",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 2,
+        "y": 4,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' THEN printf('%.0f\u00b0',wind_direction_degrees) ELSE wind_direction_state END AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' THEN printf('%.0f\u00b0',wind_direction_degrees) ELSE wind_direction_state END AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Source direction in degrees from true north; CALM and VARIABLE are separate states.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Latest observation (UTC)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 4,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT observation_time_utc AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT observation_time_utc AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Source observation time in UTC; separate from API acquisition time.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Observation age (minutes)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT (strftime('%s','now')-observation_epoch)/60.0 AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT (strftime('%s','now')-observation_epoch)/60.0 AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "title": "Temperature and dew point (\u00b0C)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Temperature' AS metric,temperature_c AS value FROM selected WHERE revision_rank=1 AND temperature_c IS NOT NULL UNION ALL SELECT observation_epoch,'Dew point',dewpoint_c FROM selected WHERE revision_rank=1 AND dewpoint_c IS NOT NULL ORDER BY time",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Temperature' AS metric,temperature_c AS value FROM selected WHERE revision_rank=1 AND temperature_c IS NOT NULL UNION ALL SELECT observation_epoch,'Dew point',dewpoint_c FROM selected WHERE revision_rank=1 AND dewpoint_c IS NOT NULL ORDER BY time",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "UTC source observation time. Dashboard time range applies."
+    },
+    {
+      "id": 11,
+      "title": "Relative humidity (derived)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "humidity"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Derived relative humidity' AS metric,relative_humidity_percent AS value FROM selected WHERE revision_rank=1 AND relative_humidity_percent IS NOT NULL ORDER BY time",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Derived relative humidity' AS metric,relative_humidity_percent AS value FROM selected WHERE revision_rank=1 AND relative_humidity_percent IS NOT NULL ORDER BY time",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "UTC source observation time. Dashboard time range applies."
+    },
+    {
+      "id": 12,
+      "title": "Wind speed and gust (m/s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityms"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Wind speed' AS metric,wind_speed_mps AS value FROM selected WHERE revision_rank=1 AND wind_speed_mps IS NOT NULL UNION ALL SELECT observation_epoch,'Wind gust',wind_gust_mps FROM selected WHERE revision_rank=1 AND wind_gust_mps IS NOT NULL ORDER BY time",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Wind speed' AS metric,wind_speed_mps AS value FROM selected WHERE revision_rank=1 AND wind_speed_mps IS NOT NULL UNION ALL SELECT observation_epoch,'Wind gust',wind_gust_mps FROM selected WHERE revision_rank=1 AND wind_gust_mps IS NOT NULL ORDER BY time",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "UTC source observation time. Dashboard time range applies."
+    },
+    {
+      "id": 13,
+      "title": "Altimeter setting (hPa)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurehpa"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Altimeter setting' AS metric,altimeter_hpa AS value FROM selected WHERE revision_rank=1 AND altimeter_hpa IS NOT NULL ORDER BY time",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT observation_epoch AS time,'Altimeter setting' AS metric,altimeter_hpa AS value FROM selected WHERE revision_rank=1 AND altimeter_hpa IS NOT NULL ORDER BY time",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "AWC JSON altim field in hPa, independent of the raw METAR Q#### / A#### pressure encoding. Source observation time is UTC."
+    },
+    {
+      "id": 14,
+      "title": "Wind direction distribution (reported directional observations)",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 6,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_degrees>=337.5 OR wind_direction_degrees<22.5 THEN 'N' WHEN wind_direction_degrees<67.5 THEN 'NE' WHEN wind_direction_degrees<112.5 THEN 'E' WHEN wind_direction_degrees<157.5 THEN 'SE' WHEN wind_direction_degrees<202.5 THEN 'S' WHEN wind_direction_degrees<247.5 THEN 'SW' WHEN wind_direction_degrees<292.5 THEN 'W' ELSE 'NW' END AS direction,COUNT(*) AS reports FROM selected WHERE revision_rank=1 AND wind_direction_state='DIRECTION' GROUP BY direction ORDER BY direction",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_degrees>=337.5 OR wind_direction_degrees<22.5 THEN 'N' WHEN wind_direction_degrees<67.5 THEN 'NE' WHEN wind_direction_degrees<112.5 THEN 'E' WHEN wind_direction_degrees<157.5 THEN 'SE' WHEN wind_direction_degrees<202.5 THEN 'S' WHEN wind_direction_degrees<247.5 THEN 'SW' WHEN wind_direction_degrees<292.5 THEN 'W' ELSE 'NW' END AS direction,COUNT(*) AS reports FROM selected WHERE revision_rank=1 AND wind_direction_state='DIRECTION' GROUP BY direction ORDER BY direction",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Excludes calm and variable reports; not a vector wind rose."
+    },
+    {
+      "id": 15,
+      "title": "Calm, variable and directional report counts",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 40,
+        "w": 6,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT wind_direction_state AS state,COUNT(*) AS reports FROM selected WHERE revision_rank=1 GROUP BY wind_direction_state ORDER BY state",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT wind_direction_state AS state,COUNT(*) AS reports FROM selected WHERE revision_rank=1 GROUP BY wind_direction_state ORDER BY state",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Acquisition events (last 24 hours)",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT SUM(CASE WHEN http_status=200 AND validation_status='parsed' THEN 1 ELSE 0 END) AS successful, SUM(CASE WHEN http_status IS NULL OR http_status<>200 OR validation_status<>'parsed' THEN 1 ELSE 0 END) AS failed, COUNT(*) AS total FROM metar_acquisition WHERE strftime('%s',completed_at_utc)>=strftime('%s','now')-86400",
+          "queryText": "SELECT SUM(CASE WHEN http_status=200 AND validation_status='parsed' THEN 1 ELSE 0 END) AS successful, SUM(CASE WHEN http_status IS NULL OR http_status<>200 OR validation_status<>'parsed' THEN 1 ELSE 0 END) AS failed, COUNT(*) AS total FROM metar_acquisition WHERE strftime('%s',completed_at_utc)>=strftime('%s','now')-86400",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Acquisition events are distinct from reports; duplicate retrievals do not create observations."
+    },
+    {
+      "id": 17,
+      "title": "Unique METAR reports and corrected revisions",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 47,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT COUNT(*) AS unique_reports, SUM(CASE WHEN revisions>1 THEN revisions-1 ELSE 0 END) AS additional_revisions FROM (SELECT observation_epoch,COUNT(*) AS revisions FROM metar_observation WHERE station_id='LQBK' GROUP BY observation_epoch)",
+          "queryText": "SELECT COUNT(*) AS unique_reports, SUM(CASE WHEN revisions>1 THEN revisions-1 ELSE 0 END) AS additional_revisions FROM (SELECT observation_epoch,COUNT(*) AS revisions FROM metar_observation WHERE station_id='LQBK' GROUP BY observation_epoch)",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Evidence integrity (last recorded verification)",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT status,checked_at_utc,acquisition_count,report_count,raw_blob_count,detail FROM (SELECT status,checked_at_utc,acquisition_count,report_count,raw_blob_count,detail FROM metar_integrity ORDER BY checked_at_utc DESC LIMIT 1) UNION ALL SELECT 'NOT ASSESSED',NULL,NULL,NULL,NULL,'no persisted integrity verification' WHERE NOT EXISTS(SELECT 1 FROM metar_integrity)",
+          "queryText": "SELECT status,checked_at_utc,acquisition_count,report_count,raw_blob_count,detail FROM (SELECT status,checked_at_utc,acquisition_count,report_count,raw_blob_count,detail FROM metar_integrity ORDER BY checked_at_utc DESC LIMIT 1) UNION ALL SELECT 'NOT ASSESSED',NULL,NULL,NULL,NULL,'no persisted integrity verification' WHERE NOT EXISTS(SELECT 1 FROM metar_integrity)",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ],
+      "description": "Shows the latest persisted reference-store verification. NOT ASSESSED when no audit row exists."
+    },
+    {
+      "id": 19,
+      "title": "Latest original METAR report",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-metar-sqlite"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 51,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT observation_time_utc,raw_report,raw_report_sha256 FROM metar_observation WHERE station_id='LQBK' ORDER BY observation_epoch DESC,report_id DESC LIMIT 1",
+          "queryText": "SELECT observation_time_utc,raw_report,raw_report_sha256 FROM metar_observation WHERE station_id='LQBK' ORDER BY observation_epoch DESC,report_id DESC LIMIT 1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-metar-sqlite"
+          }
+        }
+      ]
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": []
+  }
+}

@@ -1,0 +1,24 @@
+[Unit]
+Description=Publish sanitized LQBK METAR analytics snapshot
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=cfi-meteo
+Group=cfi-meteo
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/cfi-aqm-metar-analytics/sync_metar_analytics.py --source /var/lib/cfi-aqm-meteo/reference.sqlite3 --target /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX
+ReadOnlyPaths=/var/lib/cfi-aqm-meteo
+ReadWritePaths=/var/lib/cfi-aqm-meteo-analytics
+

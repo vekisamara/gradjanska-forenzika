@@ -6,7 +6,6 @@ import email.utils
 import hashlib
 import json
 import math
-import re
 import sqlite3
 import urllib.error
 import urllib.parse
@@ -78,14 +77,6 @@ def relative_humidity_from_temperature_dewpoint(temperature_c: float, dewpoint_c
     """Magnus approximation over liquid water; derived, never source-reported."""
     a, b = 17.625, 243.04
     return 100.0 * math.exp((a * dewpoint_c / (b + dewpoint_c)) - (a * temperature_c / (b + temperature_c)))
-
-
-def _pressure_unit(raw_report: str) -> str | None:
-    if re.search(r"\bQ\d{4}\b", raw_report):
-        return "hPa"
-    if re.search(r"\bA\d{4}\b", raw_report):
-        return "inHg"
-    return None
 
 
 class MetarRequestGate:
@@ -274,7 +265,9 @@ class MetarAdapter:
                 item.get("receiptTime") if isinstance(item.get("receiptTime"), str) else None,
                 raw, digest, temp, dew, rh, _number(item.get("wspd")), _number(item.get("wgst")), item.get("wdir"),
                 _number(item.get("wdir")),
-                _number(item.get("altim")), _pressure_unit(raw), _number(item.get("lat")),
+                # The AWC JSON API decodes `altim` to hectopascals irrespective
+                # of whether rawOb encodes the setting as Q#### or A####.
+                _number(item.get("altim")), "hPa" if _number(item.get("altim")) is not None else None, _number(item.get("lat")),
                 _number(item.get("lon")), _number(item.get("elev")), tuple(flags)))
         return records
 

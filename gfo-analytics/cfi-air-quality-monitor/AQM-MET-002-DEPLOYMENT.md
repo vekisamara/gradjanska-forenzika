@@ -6,6 +6,8 @@ Status: prepared only; not installed, enabled, or authorized for live access.
 
 The runner is restricted to `LQBK`. It queries at most two recent hours, at most once every 15 minutes and at most 96 requests per UTC day. AWC 429/`Retry-After` and transport backoff are persisted in a source-local SQLite request gate. The example configuration is `deploy/metar_trial_config.example.json`; it sets `live_enabled: false`. Live access requires a deliberate owner-reviewed config change to `true`. There is no CLI override that bypasses this setting.
 
+The API `hours` parameter is serialized as an integer. The adapter accepts only integer values 1 through 720 (the API history window is bounded to the available prior 30 days); the acceptance trial config further restricts it to 1 or 2. Fractional values are rejected without rounding. The AWC changelog records that METAR API `hours` input was restricted to integers, and its API guide documents up to 30 days of available data: [AWC changelog](https://aviationweather.gov/help/changelog/), [Data API guide](https://aviationweather.gov/data/api/).
+
 The reference root defaults to `/var/lib/cfi-aqm-meteo`, separate from municipal evidence, municipal RAW, manifests, analytics and Grafana paths. The trial account must have write access only to this reference root and its config/code. Do not grant Grafana access to this root. `reference.sqlite3` uses SQLite rollback-journal mode with `synchronous=FULL`; this lets integrity verification open with `mode=ro` without creating WAL shared-memory files. Before publication, the runner fsyncs a pending journal containing the exact response bytes and acquisition metadata. It then archives the exact body as a content-addressed immutable blob and commits acquisition and observation rows in one SQLite transaction. On the next invocation, pending entries are hash-checked and replayed before a new HTTP request. A process interruption therefore retains enough material to finish publication idempotently. Corrected reports at the same source observation time have different raw-report hashes and remain distinct; `metar_report_acquisition` retains repeated sightings of an identical report.
 
 ## Proposed user service/timer
@@ -73,6 +75,26 @@ python3 -c 'import json,pathlib; p=pathlib.Path.home()/".config/cfi-aqm-metar-re
 ```
 
 Do not run the acquisition command without separate owner approval. A failed request preserves a non-empty HTTP error response and its source-local backoff.
+
+## FIX02 patch procedure for the existing `dva` installation
+
+This is a code-only patch for the existing `cfi-meteo` deployment. It does not recreate or change the account, configuration, reference DB, RAW archive or request-gate DB. The archived HTTP 400 acquisition `f6833028-228c-4321-9e3a-08e8b361cc6d` remains untouched. Copy `deploy/metar-hours-integer-fix02.patch` from the reviewed commit to `/tmp/cfi-aqm-metar-hours-fix02.patch` on `dva`, then the owner may run:
+
+```sh
+sudo patch --dry-run --batch -p1 -d /opt/cfi-aqm-metar-reference \
+  < /tmp/cfi-aqm-metar-hours-fix02.patch
+sudo patch --batch --backup --suffix=.pre-fix02 -p1 \
+  -d /opt/cfi-aqm-metar-reference < /tmp/cfi-aqm-metar-hours-fix02.patch
+sudo -u cfi-meteo env PYTHONPYCACHEPREFIX=/tmp/cfi-meteo-pycache \
+  /usr/bin/python3 -m py_compile \
+  /opt/cfi-aqm-metar-reference/run_metar_reference.py \
+  /opt/cfi-aqm-metar-reference/src/cfi_aqm_sources/metar.py
+sudo -u cfi-meteo /usr/bin/python3 \
+  /opt/cfi-aqm-metar-reference/run_metar_reference.py \
+  --config /etc/cfi-aqm-meteo/config.json --verify
+```
+
+The first command must report both patch files as applicable before the second command is run. The last command is read-only and makes no network request. If the patch must be rolled back, restore only the two `.pre-fix02` Python files; leave `/etc/cfi-aqm-meteo/config.json`, `/var/lib/cfi-aqm-meteo`, the archived response and request-gate history intact. Do not rerun acquisition after patching unless the owner separately authorizes another live request.
 
 ## Evidence and comparison controls
 

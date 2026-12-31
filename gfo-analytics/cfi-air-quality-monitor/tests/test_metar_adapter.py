@@ -120,7 +120,7 @@ class MetarAdapterTests(unittest.TestCase):
                                    clock=lambda: next(times))
             response = adapter.fetch(plan())
             self.assertIn("ids=LQBK", response.request_url)
-            self.assertIn("hours=2.0", response.request_url)
+            self.assertIn("hours=2", response.request_url)
             provenance = archive_response(Path(tmp) / "raw", response, plan())
             raw_path = Path(tmp) / "raw" / provenance["raw_path"]
             self.assertEqual(raw_path.read_bytes(), body)
@@ -136,6 +136,17 @@ class MetarAdapterTests(unittest.TestCase):
             adapter = MetarAdapter(MetarRequestGate(Path(tmp) / "gate.sqlite3"))
             with self.assertRaisesRegex(SourceError, "array"):
                 adapter.parse(response)
+
+    def test_hours_requires_documented_integer_range_without_rounding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gate = MetarRequestGate(Path(tmp) / "gate.sqlite3")
+            self.assertEqual(MetarAdapter(gate, hours=2).hours, 2)
+            integral_float = MetarAdapter(gate, hours=2.0)
+            self.assertEqual(integral_float.hours, 2)
+            self.assertIn("hours=2", integral_float._url(plan()))
+            for invalid in (2.5, 0, 721, True):
+                with self.subTest(hours=invalid), self.assertRaisesRegex(ValueError, "integer from 1 through 720"):
+                    MetarAdapter(gate, hours=invalid)
 
 
 class MeteorologicalComparisonTests(unittest.TestCase):

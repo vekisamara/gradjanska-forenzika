@@ -160,6 +160,12 @@ class MetarReferenceStoreTests(unittest.TestCase):
                                       capture_output=True, text=True, check=False)
             self.assertEqual(disabled.returncode, 2)
             self.assertIn("live acquisition is disabled", disabled.stderr)
+            config["history_hours"] = 1.5
+            config_path.write_text(json.dumps(config))
+            fractional = subprocess.run([sys.executable, str(runner), "--config", str(config_path), "--verify"],
+                                        capture_output=True, text=True, check=False)
+            self.assertEqual(fractional.returncode, 2)
+            self.assertIn("history_hours must be whole hours", fractional.stderr)
             config["station_id"] = "EDDF"
             config_path.write_text(json.dumps(config))
             wrong_station = subprocess.run([sys.executable, str(runner), "--config", str(config_path)],

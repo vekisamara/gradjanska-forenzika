@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -29,9 +30,12 @@ def load_config(path: Path) -> dict[str, object]:
         raise ValueError("acceptance runner is restricted to station LQBK")
     interval = int(raw.get("interval_seconds", 900))
     daily = int(raw.get("max_calls_per_utc_day", 96))
-    hours = float(raw.get("history_hours", 2))
-    if interval < 900 or daily > 96 or daily < 1 or not 0 < hours <= 2:
-        raise ValueError("trial limits must be >=15-minute interval, <=96 calls/day and <=2 history hours")
+    hours = raw.get("history_hours", 2)
+    if isinstance(hours, bool) or not isinstance(hours, (int, float)) or not math.isfinite(float(hours)) or not float(hours).is_integer():
+        raise ValueError("history_hours must be whole hours; fractional values are unsupported by the API")
+    hours = int(hours)
+    if interval < 900 or daily > 96 or daily < 1 or not 1 <= hours <= 2:
+        raise ValueError("trial limits must be >=15-minute interval, <=96 calls/day and 1-2 history hours")
     if not isinstance(raw.get("live_enabled"), bool):
         raise ValueError("live_enabled must be an explicit boolean")
     root = Path(str(raw.get("root", "/var/lib/cfi-aqm-meteo")))

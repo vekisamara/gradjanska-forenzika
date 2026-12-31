@@ -143,9 +143,12 @@ class MetarAdapter:
     def __init__(self, gate: MetarRequestGate, *, live_authorized: bool = False,
                  opener: Callable = urllib.request.urlopen,
                  clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
-                 hours: float = 2.0):
-        if not 0 < hours <= 720:
-            raise ValueError("METAR history window must be in (0, 720] hours")
+                 hours: int = 2):
+        if isinstance(hours, bool) or not isinstance(hours, (int, float)) or not math.isfinite(float(hours)) or not float(hours).is_integer():
+            raise ValueError("METAR history window must be an integer from 1 through 720 hours")
+        hours = int(hours)
+        if not 1 <= hours <= 720:
+            raise ValueError("METAR history window must be an integer from 1 through 720 hours")
         self.gate = gate
         self.live_authorized = live_authorized
         self.opener = opener

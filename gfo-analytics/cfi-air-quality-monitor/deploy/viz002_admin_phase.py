@@ -246,10 +246,12 @@ def restore(state: Path, recovery: Path) -> None:
     import sys
     sys.path.insert(0, sys_path)
     import grafana_config_recovery as gr
+    # Keep the namespace-safe lock helper during every recovery path. Restoring
+    # the FIX03 helper would reintroduce the confirmed overflow-UID failure.
+    atomic_install(Path(__file__).resolve().parent / "secure_pipeline_lock.py", LIB / "secure_pipeline_lock.py")
     entries = (
         ("sync-script", LIB / "sync_analytics.py"),
         ("pipeline-runner", LIB / "run_analytics_pipeline.py"),
-        ("lock-helper", LIB / "secure_pipeline_lock.py"),
         ("admin-phase", LIB / "viz002_admin_phase.py"),
         ("measurement-contract", LIB / "measurement-contract-v0.2.csv"),
         ("dashboards", DASH),

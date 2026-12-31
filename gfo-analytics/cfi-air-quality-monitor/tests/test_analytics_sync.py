@@ -65,6 +65,7 @@ class AnalyticsSyncTests(unittest.TestCase):
             path=lockdir/'pipeline.lock'; path.write_bytes(b'keep-this-bytes'); os.chown(path,os.getuid(),lock); os.chmod(path,0o440)
             account=mock.Mock(pw_gid=lock)
             with mock.patch.object(lock_module.pwd,'getpwnam',return_value=account):
+                lock_module.initialize(path,'test-user',os.getuid())
                 fd=lock_module.open_lock(path,'test-user',os.getuid())
                 self.assertEqual(path.read_bytes(),b'keep-this-bytes')
                 with self.assertRaises(PermissionError): os.open(path,os.O_WRONLY|os.O_TRUNC)
@@ -80,6 +81,8 @@ class AnalyticsSyncTests(unittest.TestCase):
             os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
             path=lockdir/'pipeline.lock'; path.write_bytes(b'old'); os.chown(path,os.getuid(),os.getgid()); os.chmod(path,0o440)
             original_open=lock_module.os.open; swapped={'done':False}
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())):
+                lock_module.initialize(path,'test-user',os.getuid())
             def racing_open(candidate,flags,*args):
                 fd=original_open(candidate,flags,*args)
                 if candidate==path and not swapped['done']:
@@ -91,11 +94,116 @@ class AnalyticsSyncTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'path changed'):
                     lock_module.open_lock(path,'test-user',os.getuid())
 
+    def test_lock_initializer_writes_host_identity_attestation_and_rejects_replacement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'
+            account=mock.Mock(pw_gid=os.getgid())
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=account):
+                lock_module.initialize(path,'test-user',os.getuid())
+                attest=json.loads(lock_module.attestation_path(path).read_text())
+                st=path.stat()
+                self.assertEqual((attest['host_uid'],attest['host_gid']),(os.getuid(),os.getgid()))
+                self.assertEqual((attest['lock_dev'],attest['lock_ino'],attest['lock_ctime_ns']),
+                                 (st.st_dev,st.st_ino,st.st_ctime_ns))
+                self.assertEqual((path.stat().st_uid,path.stat().st_gid,stat.S_IMODE(path.stat().st_mode),path.stat().st_nlink),
+                                 (os.getuid(),os.getgid(),0o440,1))
+                fd=lock_module.open_lock(path,'test-user',os.getuid()); os.close(fd)
+                replacement=root/'replacement'; replacement.write_bytes(b'')
+                os.chown(replacement,os.getuid(),os.getgid()); os.chmod(replacement,0o440)
+                os.replace(replacement,path)
+                with self.assertRaisesRegex(RuntimeError,'attestation'):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+
+    def test_lock_attestation_rejects_changed_metadata_and_extra_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'; account=mock.Mock(pw_gid=os.getgid())
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=account):
+                lock_module.initialize(path,'test-user',os.getuid())
+                os.chmod(path,0o400)
+                with self.assertRaisesRegex(RuntimeError,'permissions'):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+                os.chmod(path,0o440)
+                os.link(path,root/'extra-link')
+                with self.assertRaisesRegex(RuntimeError,'links'):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+                (root/'extra-link').unlink()
+                path.unlink()
+                with self.assertRaises((FileNotFoundError,RuntimeError)):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+
+    def test_lock_attestation_rejects_wrong_group_in_unprivileged_fixture(self):
+        alternate=next((gid for gid in os.getgroups() if gid != os.getgid()),None)
+        if alternate is None:
+            self.skipTest('no alternate supplementary group available')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())):
+                lock_module.initialize(path,'test-user',os.getuid())
+                os.chown(path,os.getuid(),alternate)
+                with self.assertRaisesRegex(RuntimeError,'group'):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+
+    def test_overflow_uid_is_not_accepted_without_matching_root_attestation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'; path.touch(); os.chown(path,os.getuid(),os.getgid()); os.chmod(path,0o440)
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())), \
+                 mock.patch.object(lock_module,'_overflow_uid',return_value=os.getuid()):
+                with self.assertRaises((FileNotFoundError,RuntimeError)):
+                    lock_module.open_lock(path,'test-user',0)
+
+    def test_lock_attestation_rejects_mismatched_ctime_binding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())):
+                lock_module.initialize(path,'test-user',os.getuid())
+                att_path=lock_module.attestation_path(path)
+                att=json.loads(att_path.read_text()); att['lock_ctime_ns']+=1
+                os.chmod(att_path,0o600)
+                att_path.write_text(json.dumps(att,sort_keys=True,separators=(',',':'))+'\n')
+                os.chmod(att_path,0o440)
+                with self.assertRaisesRegex(RuntimeError,'attestation'):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+
+    def test_initializer_cannot_attest_non_root_host_objects(self):
+        if os.geteuid() == 0:
+            self.skipTest('test requires an unprivileged test runner')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())):
+                with self.assertRaisesRegex(RuntimeError,'host root UID namespace'):
+                    lock_module.initialize(path,'test-user',0)
+            self.assertFalse(path.exists())
+
+    def test_rollback_preserves_namespace_safe_lock_helper(self):
+        project=SCRIPT.parents[1]
+        phase=(project/'deploy/viz002_admin_phase.py').read_text()
+        deploy=(project/'deploy/grafana-admin-viz002-deploy.sh').read_text()
+        rollback=(project/'deploy/grafana-admin-viz002-rollback.sh').read_text()
+        self.assertIn('namespace-safe lock helper',phase)
+        self.assertIn('atomic_install(Path(__file__).resolve().parent / "secure_pipeline_lock.py"',phase)
+        self.assertNotIn('(\"lock-helper\", LIB / \"secure_pipeline_lock.py\")',phase)
+        self.assertIn('"$LOCK_HELPER" init',deploy)
+        self.assertIn('lock-helper',rollback)  # retained recovery snapshot is integrity-checked
+
     def test_competing_pipeline_invocations_serialize_on_root_controlled_lock(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
             os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
             path=lockdir/'pipeline.lock'; path.touch(); os.chown(path,os.getuid(),os.getgid()); os.chmod(path,0o440)
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())):
+                lock_module.initialize(path,'test-user',os.getuid())
             active={'count':0,'maximum':0}; guard=threading.Lock()
             def command(_argv,check):
                 self.assertTrue(check)

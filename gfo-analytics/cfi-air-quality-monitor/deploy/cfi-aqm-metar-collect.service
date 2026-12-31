@@ -1,0 +1,27 @@
+[Unit]
+Description=CFI-AQM LQBK METAR reference acquisition
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=cfi-meteo
+Group=cfi-meteo
+WorkingDirectory=/opt/cfi-aqm-metar-reference
+ExecStart=/usr/bin/python3 /opt/cfi-aqm-metar-reference/run_metar_reference.py --config /etc/cfi-aqm-meteo/config.json --bounded-trial
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/cfi-aqm-meteo
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+TimeoutStartSec=60

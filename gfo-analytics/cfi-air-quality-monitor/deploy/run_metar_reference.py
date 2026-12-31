@@ -41,14 +41,27 @@ def load_config(path: Path) -> dict[str, object]:
     root = Path(str(raw.get("root", "/var/lib/cfi-aqm-meteo")))
     if not root.is_absolute():
         raise ValueError("reference root must be an absolute path")
+    expiry_raw = raw.get("trial_expires_at_utc")
+    expiry = None
+    if expiry_raw is not None:
+        if not isinstance(expiry_raw, str):
+            raise ValueError("trial_expires_at_utc must be an ISO-8601 UTC timestamp")
+        try:
+            expiry = dt.datetime.fromisoformat(expiry_raw.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("trial_expires_at_utc must be an ISO-8601 UTC timestamp") from exc
+        if expiry.tzinfo is None or expiry.utcoffset() != dt.timedelta(0):
+            raise ValueError("trial_expires_at_utc must include UTC offset Z or +00:00")
     return {"live_enabled": raw["live_enabled"], "station_id": "LQBK", "interval_seconds": interval,
-            "max_calls_per_utc_day": daily, "history_hours": hours, "root": root}
+            "max_calls_per_utc_day": daily, "history_hours": hours, "root": root,
+            "trial_expires_at_utc": expiry}
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--verify", action="store_true", help="strictly read-only verification; never initialize or contact the API")
+    parser.add_argument("--bounded-trial", action="store_true", help="require an unexpired UTC trial deadline")
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config)
@@ -56,6 +69,9 @@ def main(argv: list[str] | None = None) -> int:
             verification = ReferenceStore.verify_readonly(config["root"])
             print(json.dumps(verification, sort_keys=True))
             return 0 if verification["status"] == "PASS" else 2
+        expiry = config["trial_expires_at_utc"]
+        if args.bounded_trial and (expiry is None or dt.datetime.now(dt.timezone.utc) >= expiry):
+            raise SourceError("bounded METAR trial is missing a future deadline or has expired")
         store = ReferenceStore(config["root"])
         if not config["live_enabled"]:
             raise SourceError("live acquisition is disabled in configuration")
@@ -66,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
         plan = AcquisitionPlan(adapter.source_id, config["interval_seconds"], config["max_calls_per_utc_day"],
                                400, 400, ("LQBK",), DEFAULT_FIELDS)
         recovered = store.recover_pending(adapter, plan)
+        if args.bounded_trial and dt.datetime.now(dt.timezone.utc) >= expiry:
+            raise SourceError("bounded METAR trial expired before request start")
         response = adapter.fetch(plan)
         observations = ()
         parse_failure = None

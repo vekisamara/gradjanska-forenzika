@@ -1,0 +1,20 @@
+[Unit]
+Description=Stop CFI-AQM METAR acquisition at the acceptance trial deadline
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /opt/cfi-aqm-metar-reference/metar_trial_control.py --expire --config /etc/cfi-aqm-meteo/config.json
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/etc/cfi-aqm-meteo
+ReadWritePaths=/etc/systemd/system/timers.target.wants
+ReadWritePaths=/run/systemd
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+TimeoutStartSec=30

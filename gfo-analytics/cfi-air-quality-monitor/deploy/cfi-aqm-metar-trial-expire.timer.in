@@ -1,0 +1,11 @@
+[Unit]
+Description=One-shot persistent deadline for the CFI-AQM METAR acceptance trial
+
+[Timer]
+OnCalendar=__TRIAL_EXPIRES_AT_UTC__
+Persistent=true
+AccuracySec=1s
+Unit=cfi-aqm-metar-trial-expire.service
+
+[Install]
+WantedBy=timers.target

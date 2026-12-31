@@ -33,3 +33,11 @@ Actual Grafana Stat rendering is **NOT ASSESSED** for FIX03: this development en
 - NOT ASSESSED — visual confirmation of `180° S`, categorical direction states and `NOT REPORTED` gust after owner deployment.
 
 No production deployment, restart, timer or data change, permission change, or additional live API request was made for FIX03.
+
+## FIX03 production visual acceptance supplied by owner
+
+On 2026-12-31 at approximately 20:06 CET, the owner reported successful dashboard-only deployment of payload `4d73aa1c64a495bb97b9307b82b5397e36946b00`. The owner screenshot confirms wind direction `180° S`, missing gust `NOT REPORTED`, and preservation of the accepted FIX02 dashboard layout. The latest report remained at 2026-12-31 18:30 UTC with temperature 16 °C, derived RH 48%, wind speed 7.72 m/s, and altimeter setting 1004 hPa. This owner-reported screenshot is the visual acceptance evidence; no new development-side production checks are claimed.
+
+## Governance deviation
+
+The owner-reported branch push for FIX03 was accepted by the remote with a branch-protection bypass notice. This is recorded as a governance deviation. No repository protection setting was changed. Future changes must use the authorized review path; no additional protection bypass is authorized or performed here.

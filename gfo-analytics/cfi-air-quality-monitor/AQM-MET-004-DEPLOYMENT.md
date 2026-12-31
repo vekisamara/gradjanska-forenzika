@@ -12,11 +12,11 @@ The proposed analytics directory is `/var/lib/cfi-aqm-meteo-analytics`, owner `c
 
 ## Pinned install
 
-Replace `COMMIT_SHA` below with the commit containing the deployment payload. The exact payload checksum manifest must pass before copying. The command backs up only the dashboard, datasource, new analytics target if present, and new unit files. It does not back up, replace or stop the MET-003 trial files or timers.
+The deployment payload is pinned to commit `19ff3a9116bd439f93841ff5abf0f1bb0eb2c020`. The exact payload checksum manifest must pass before copying. The command backs up only the dashboard, datasource, new analytics target if present, and new unit files. It does not back up, replace or stop the MET-003 trial files or timers.
 
 ```sh
 set -euo pipefail
-COMMIT_SHA='REPLACE_WITH_PINNED_COMMIT'
+COMMIT_SHA='19ff3a9116bd439f93841ff5abf0f1bb0eb2c020'
 WORK=$(mktemp -d /tmp/cfi-aqm-met004.XXXXXX)
 git clone --no-checkout https://github.com/vekisamara/gradjanska-forenzika.git "$WORK/repo"
 git -C "$WORK/repo" fetch --depth 1 origin "$COMMIT_SHA"

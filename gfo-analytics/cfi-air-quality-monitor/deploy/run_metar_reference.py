@@ -8,7 +8,11 @@ import json
 import sys
 from pathlib import Path
 
-PROJECT_SRC = Path(__file__).resolve().parents[1] / "src"
+_SCRIPT_DIR = Path(__file__).resolve().parent
+_PROJECT_SRC_CANDIDATES = (_SCRIPT_DIR / "src", _SCRIPT_DIR.parent / "src")
+PROJECT_SRC = next((path for path in _PROJECT_SRC_CANDIDATES if path.is_dir()), None)
+if PROJECT_SRC is None:
+    raise RuntimeError("cannot locate cfi_aqm_sources/src beside deployed runner or project deploy directory")
 if str(PROJECT_SRC) not in sys.path:
     sys.path.insert(0, str(PROJECT_SRC))
 
@@ -40,15 +44,15 @@ def load_config(path: Path) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
-    parser.add_argument("--verify", action="store_true", help="verify only; never contact the API")
+    parser.add_argument("--verify", action="store_true", help="strictly read-only verification; never initialize or contact the API")
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config)
-        store = ReferenceStore(config["root"])
         if args.verify:
-            verification = store.verify()
+            verification = ReferenceStore.verify_readonly(config["root"])
             print(json.dumps(verification, sort_keys=True))
             return 0 if verification["status"] == "PASS" else 2
+        store = ReferenceStore(config["root"])
         if not config["live_enabled"]:
             raise SourceError("live acquisition is disabled in configuration")
         gate = MetarRequestGate(store.root / "request-gate.sqlite3",
@@ -76,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             raise parse_failure
         if response.http_status != 200:
             return 3
-        verification = store.verify()
+        verification = store.verify_and_record_audit()
         print(json.dumps(verification, sort_keys=True))
         return 0 if verification["status"] == "PASS" else 4
     except (OSError, ValueError, json.JSONDecodeError, SourceError) as exc:

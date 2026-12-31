@@ -6,7 +6,7 @@ Status: prepared only; not installed, enabled, or authorized for live access.
 
 The runner is restricted to `LQBK`. It queries at most two recent hours, at most once every 15 minutes and at most 96 requests per UTC day. AWC 429/`Retry-After` and transport backoff are persisted in a source-local SQLite request gate. The example configuration is `deploy/metar_trial_config.example.json`; it sets `live_enabled: false`. Live access requires a deliberate owner-reviewed config change to `true`. There is no CLI override that bypasses this setting.
 
-The reference root defaults to `/var/lib/cfi-aqm-meteo`, separate from municipal evidence, municipal RAW, manifests, analytics and Grafana paths. The trial account must have write access only to this reference root and its config/code. Do not grant Grafana access to this root. `reference.sqlite3` uses SQLite WAL plus `synchronous=FULL`. Before publication, the runner fsyncs a pending journal containing the exact response bytes and acquisition metadata. It then archives the exact body as a content-addressed immutable blob and commits acquisition and observation rows in one SQLite transaction. On the next invocation, pending entries are hash-checked and replayed before a new HTTP request. A process interruption therefore retains enough material to finish publication idempotently. Corrected reports at the same source observation time have different raw-report hashes and remain distinct; `metar_report_acquisition` retains repeated sightings of an identical report.
+The reference root defaults to `/var/lib/cfi-aqm-meteo`, separate from municipal evidence, municipal RAW, manifests, analytics and Grafana paths. The trial account must have write access only to this reference root and its config/code. Do not grant Grafana access to this root. `reference.sqlite3` uses SQLite rollback-journal mode with `synchronous=FULL`; this lets integrity verification open with `mode=ro` without creating WAL shared-memory files. Before publication, the runner fsyncs a pending journal containing the exact response bytes and acquisition metadata. It then archives the exact body as a content-addressed immutable blob and commits acquisition and observation rows in one SQLite transaction. On the next invocation, pending entries are hash-checked and replayed before a new HTTP request. A process interruption therefore retains enough material to finish publication idempotently. Corrected reports at the same source observation time have different raw-report hashes and remain distinct; `metar_report_acquisition` retains repeated sightings of an identical report.
 
 ## Proposed user service/timer
 
@@ -57,7 +57,22 @@ PYTHONPATH="$HOME/cfi-aqm-metar-reference/src" \
   --config "$HOME/.config/cfi-aqm-metar-reference/config.json" --verify
 ```
 
-The verifier runs SQLite `integrity_check` and `foreign_key_check`, hashes every referenced RAW blob, detects missing/changed blobs and reports unreferenced content-addressed files left by interrupted publication. A `FAIL` blocks further use pending investigation. Preserve a read-only copy of the report. Rollback does not delete data; any later evidence removal requires its own retention approval.
+`--verify` calls the separate read-only verifier: it opens an existing database using SQLite URI `mode=ro`, sets `PRAGMA query_only=ON`, and never initializes the store or appends an audit row. It runs SQLite `integrity_check` and `foreign_key_check`, checks report/acquisition references and report hashes, hashes every referenced RAW blob, and detects missing, changed, unreferenced and pending files. Missing storage is `NOT_ASSESSED`; unsafe or inconsistent evidence is `FAIL`. If SQLite sidecars exist, the verifier returns `NOT_ASSESSED` instead of trying to recover or create journal state. Operational post-acquisition audit logging is a separate `verify_and_record_audit()` method that writes `integrity_check`; it is not used by `--verify`. Preserve a read-only copy of the report. Rollback does not delete data; any later evidence removal requires its own retention approval.
+
+## Minimal owner-executed first acquisition
+
+Only after owner authorization, the reviewed code is copied into the layout above, and the isolated reference root exists with the intended account ownership, use the private config path. The template limits collection to LQBK, two history hours, at least 15 minutes between requests and 96 requests per UTC day. This procedure makes one manual request and does not install or enable systemd units.
+
+```sh
+python3 -c 'import json,pathlib; p=pathlib.Path.home()/".config/cfi-aqm-metar-reference/config.json"; c=json.loads(p.read_text()); c["live_enabled"]=True; p.write_text(json.dumps(c,indent=2)+"\n"); p.chmod(0o600)'
+/usr/bin/python3 "$HOME/cfi-aqm-metar-reference/run_metar_reference.py" \
+  --config "$HOME/.config/cfi-aqm-metar-reference/config.json"
+python3 -c 'import json,pathlib; p=pathlib.Path.home()/".config/cfi-aqm-metar-reference/config.json"; c=json.loads(p.read_text()); c["live_enabled"]=False; p.write_text(json.dumps(c,indent=2)+"\n"); p.chmod(0o600)'
+/usr/bin/python3 "$HOME/cfi-aqm-metar-reference/run_metar_reference.py" \
+  --config "$HOME/.config/cfi-aqm-metar-reference/config.json" --verify
+```
+
+Do not run the acquisition command without separate owner approval. A failed request preserves a non-empty HTTP error response and its source-local backoff.
 
 ## Evidence and comparison controls
 

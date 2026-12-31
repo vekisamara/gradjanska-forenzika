@@ -3,6 +3,8 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -88,6 +90,50 @@ class MetarReferenceStoreTests(unittest.TestCase):
             report = store.verify()
             self.assertEqual(report["status"], "FAIL")
             self.assertIn("raw_hash_mismatch", report["detail"])
+
+    def test_readonly_verification_does_not_change_database_or_filesystem_hashes(self):
+        body = FIXTURE.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reference"
+            store = ReferenceStore(root)
+            store.record(make_response(body, "aq-readonly"), make_plan(), self.observations(body))
+            def tree_hashes():
+                return {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
+                        for path in sorted(root.rglob("*")) if path.is_file()}
+            before = tree_hashes()
+            result = ReferenceStore.verify_readonly(root)
+            after = tree_hashes()
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(before, after)
+
+    def test_readonly_verification_missing_storage_is_not_assessed_and_creates_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "does-not-exist"
+            result = ReferenceStore.verify_readonly(missing)
+            self.assertEqual(result["status"], "NOT_ASSESSED")
+            self.assertFalse(missing.exists())
+
+    def test_exact_relocated_deployment_layout_imports_without_pythonpath(self):
+        body = FIXTURE.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            install = root / "cfi-aqm-metar-reference"
+            install.mkdir()
+            shutil.copy2(ROOT / "deploy" / "run_metar_reference.py", install / "run_metar_reference.py")
+            shutil.copytree(ROOT / "src", install / "src")
+            store_root = root / "reference-store"
+            store = ReferenceStore(store_root)
+            store.record(make_response(body, "aq-layout"), make_plan(), self.observations(body))
+            config = root / "config.json"
+            config.write_text(json.dumps({"live_enabled": False, "station_id": "LQBK",
+                                          "interval_seconds": 900, "max_calls_per_utc_day": 96,
+                                          "history_hours": 2, "root": str(store_root)}))
+            env = os.environ.copy()
+            env.pop("PYTHONPATH", None)
+            command = [sys.executable, str(install / "run_metar_reference.py"), "--config", str(config), "--verify"]
+            result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('"status": "PASS"', result.stdout)
 
     def test_store_rejects_other_source_or_missing_acquisition_id(self):
         with tempfile.TemporaryDirectory() as tmp:

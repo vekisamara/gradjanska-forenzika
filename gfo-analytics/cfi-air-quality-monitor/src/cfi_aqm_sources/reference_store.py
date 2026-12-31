@@ -10,6 +10,7 @@ import stat
 import sqlite3
 from pathlib import Path
 from typing import Iterable
+from urllib.parse import quote
 
 from .adapter import AcquisitionPlan, SourceError, SourceResponse
 from .metar import ADAPTER_VERSION, MetarObservation, archive_response
@@ -77,7 +78,9 @@ class ReferenceStore:
     def initialize(self) -> None:
         con = self._connect()
         try:
-            con.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;" + SCHEMA)
+            # Rollback-journal mode allows a mode=ro verifier to run without
+            # SQLite creating a WAL shared-memory sidecar just to read.
+            con.executescript("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;" + SCHEMA)
             row = con.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
             if row is None:
                 con.execute("INSERT INTO schema_version(version) VALUES(?)", (SCHEMA_VERSION,))
@@ -212,11 +215,66 @@ class ReferenceStore:
         return recovered
 
     def verify(self) -> dict[str, object]:
-        """Verify SQLite, every referenced RAW blob, and report/value consistency."""
-        checked = _utc_now()
-        errors: list[str] = []
+        """Perform strictly read-only integrity verification of this existing store."""
+        return self.verify_readonly(self.root)
+
+    def verify_and_record_audit(self) -> dict[str, object]:
+        """Operational verification that additionally appends an audit row."""
+        result = self.verify()
         con = self._connect()
         try:
+            with con:
+                con.execute("INSERT OR REPLACE INTO integrity_check VALUES(?,?,?,?,?,?)",
+                            (result["checked_at_utc"], result["acquisitions"], result["reports"],
+                             result["raw_blobs"], result["status"], result["detail"]))
+        finally:
+            con.close()
+        return result
+
+    @classmethod
+    def verify_readonly(cls, root: Path) -> dict[str, object]:
+        """Verify an existing store without creating or changing filesystem state."""
+        checked = _utc_now()
+        root = Path(root).absolute()
+        database = root / "reference.sqlite3"
+        raw_root = root / "raw"
+        pending_root = root / "pending"
+        base = {"checked_at_utc": checked, "acquisitions": 0, "reports": 0,
+                "raw_blobs": 0, "detail": ""}
+        if not root.is_dir() or root.is_symlink() or not database.exists():
+            return {**base, "status": "NOT_ASSESSED", "detail": "reference database or storage root is missing"}
+        try:
+            database_stat = database.lstat()
+        except OSError:
+            return {**base, "status": "NOT_ASSESSED", "detail": "reference database cannot be inspected"}
+        if not stat.S_ISREG(database_stat.st_mode) or database_stat.st_nlink != 1:
+            return {**base, "status": "FAIL", "detail": "reference database is not a single-link regular file"}
+        if not raw_root.is_dir() or raw_root.is_symlink() or not pending_root.is_dir() or pending_root.is_symlink():
+            return {**base, "status": "FAIL", "detail": "RAW or pending storage directory is missing or unsafe"}
+        if any(Path(str(database) + suffix).exists() for suffix in ("-journal", "-wal", "-shm")):
+            return {**base, "status": "NOT_ASSESSED", "detail": "SQLite sidecar exists; read-only verifier will not recover or create journal state"}
+        try:
+            with database.open("rb") as stream:
+                header = stream.read(100)
+        except OSError:
+            return {**base, "status": "NOT_ASSESSED", "detail": "reference database header cannot be read"}
+        if len(header) < 100 or header[:16] != b"SQLite format 3\x00":
+            return {**base, "status": "FAIL", "detail": "reference database header is invalid"}
+        if header[18:20] != b"\x01\x01":
+            return {**base, "status": "NOT_ASSESSED", "detail": "database is not in quiescent rollback-journal mode"}
+
+        errors: list[str] = []
+        quoted = quote(str(database), safe="/")
+        try:
+            con = sqlite3.connect(f"file:{quoted}?mode=ro", uri=True, timeout=20)
+        except sqlite3.Error as exc:
+            return {**base, "status": "FAIL", "detail": f"sqlite_read_open:{type(exc).__name__}"}
+        try:
+            con.execute("PRAGMA query_only=ON")
+            con.execute("PRAGMA busy_timeout=20000")
+            version = con.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
+            if version is None or version[0] != SCHEMA_VERSION:
+                return {**base, "status": "FAIL", "detail": "schema version is missing or unsupported"}
             integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
             if integrity != "ok":
                 errors.append(f"sqlite_integrity:{integrity}")
@@ -229,11 +287,27 @@ class ReferenceStore:
             if orphan_values:
                 errors.append(f"orphan_values:{orphan_values}")
             acquisition_count = con.execute("SELECT count(*) FROM acquisition").fetchone()[0]
+            missing_body_refs = con.execute("SELECT count(*) FROM acquisition WHERE http_status IS NOT NULL AND (raw_path IS NULL OR response_sha256 IS NULL)").fetchone()[0]
+            if missing_body_refs:
+                errors.append(f"acquisition_raw_reference_missing:{missing_body_refs}")
+            report_refs = con.execute("""SELECT count(*) FROM metar_report r LEFT JOIN acquisition a ON a.acquisition_id=r.acquisition_id
+                 WHERE a.acquisition_id IS NULL""").fetchone()[0]
+            if report_refs:
+                errors.append(f"report_acquisition_reference_missing:{report_refs}")
+            report_rows = con.execute("SELECT report_id,raw_report,raw_report_sha256 FROM metar_report").fetchall()
+        except sqlite3.Error as exc:
+            return {**base, "status": "FAIL", "detail": f"sqlite_read_check:{type(exc).__name__}"}
         finally:
             con.close()
+        for report_id, raw_report, expected_digest in report_rows:
+            if hashlib.sha256(raw_report.encode("utf-8")).hexdigest() != expected_digest:
+                errors.append(f"report_hash_mismatch:{report_id}")
         referenced = set()
         for _, rel, expected in acquisitions:
-            candidate = self.raw_root / rel
+            if not isinstance(rel, str) or not isinstance(expected, str):
+                errors.append(f"invalid_raw_reference:{rel}")
+                continue
+            candidate = raw_root / rel
             try:
                 metadata = candidate.lstat()
             except OSError:
@@ -243,28 +317,24 @@ class ReferenceStore:
                 errors.append(f"unsafe_raw_file_type_or_links:{rel}")
                 continue
             path = candidate.resolve()
-            if self.raw_root not in path.parents or not path.is_file():
+            if raw_root.resolve() not in path.parents or not path.is_file():
                 errors.append(f"missing_or_escaped_raw:{rel}")
                 continue
             actual = hashlib.sha256(path.read_bytes()).hexdigest()
             if actual != expected:
                 errors.append(f"raw_hash_mismatch:{rel}")
             referenced.add(path)
-        blobs = {p.resolve() for p in self.raw_root.rglob("*.json") if p.is_file()}
+        blobs = {p.resolve() for p in raw_root.rglob("*.json") if p.is_file()}
         unreferenced = blobs - referenced
         if unreferenced:
             errors.append(f"unreferenced_raw_blobs:{len(unreferenced)}")
-        pending_count = len(list(self.pending_root.glob("*.json")))
+        pending_count = len(list(pending_root.glob("*.json")))
         if pending_count:
             errors.append(f"pending_recovery_records:{pending_count}")
+        pending_temps = len(list(pending_root.glob("*.tmp")))
+        if pending_temps:
+            errors.append(f"pending_temporary_files:{pending_temps}")
         status = "PASS" if not errors else "FAIL"
         detail = ";".join(errors) if errors else "sqlite and all RAW response digests verified"
-        con = self._connect()
-        try:
-            with con:
-                con.execute("INSERT OR REPLACE INTO integrity_check VALUES(?,?,?,?,?,?)",
-                            (checked, acquisition_count, report_count, len(blobs), status, detail))
-        finally:
-            con.close()
         return {"status": status, "checked_at_utc": checked, "acquisitions": acquisition_count,
                 "reports": report_count, "raw_blobs": len(blobs), "detail": detail}

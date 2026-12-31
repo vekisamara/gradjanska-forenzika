@@ -277,12 +277,12 @@ class MetarAdapter:
 
 
 def archive_response(raw_root: Path, response: SourceResponse, plan: AcquisitionPlan) -> dict[str, object]:
-    """Archive exact non-empty HTTP response bytes and return provenance metadata."""
+    """Archive exact HTTP response bytes, including an empty body, and return provenance."""
     raw_root = Path(raw_root)
     if response.source_id != SOURCE_ID:
         raise SourceError("response belongs to another source")
     raw_path, digest = (write_raw_blob(raw_root, response.raw_body)
-                        if response.http_status is not None and response.raw_body else (None, None))
+                        if response.http_status is not None else (None, None))
     return {
         "acquisition_id": response.acquisition_id,
         "adapter_version": ADAPTER_VERSION,

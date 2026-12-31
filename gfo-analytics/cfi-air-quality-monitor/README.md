@@ -13,6 +13,13 @@ Pilot kontinuiranog građanskog monitoringa kvaliteta ambijentalnog vazduha, sa 
 - [ACCEPTANCE-v0.1.md](ACCEPTANCE-v0.1.md) — kriterijumi testiranja i izvještavanja.
 - [fixtures/synthetic-blaq.json](fixtures/synthetic-blaq.json) — sintetički testni primjer (nije stvarno mjerenje).
 
+## AQM-003A PurpleAir adapter prototype
+
+- [AQM-003A-BASELINE-v0.1.md](AQM-003A-BASELINE-v0.1.md) — API, troškovi/kvote, pokrivenost i integracioni postupak.
+- [PURPLEAIR-PROVENANCE-v0.1.md](PURPLEAIR-PROVENANCE-v0.1.md) — RAW hash, lineage i sanitizovani acquisition metadata.
+- `src/cfi_aqm_sources/` — provider-neutral interface and PurpleAir prototype; live API disabled by default.
+- `fixtures/purpleair/sensors-data.synthetic.json` — synthetic test response, not live data.
+
 ## Veza sa CFI
 
 GFO Analytics: RAW → NORMALIZED → DERIVED → INTERPRETED. Evidence stays / Findings travel. AI može pomoći pri analizi i pripremi pitanja; ne proglašava krivicu, prekoračenje propisa ili izvor zagađenja. Razvoj je nezavisan od CFI Academy, CFI Desk, CFI Newsdesk i drugih aktivnih servisa.

@@ -41,7 +41,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -74,8 +74,8 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
@@ -88,14 +88,14 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 1,
+        "x": 6,
         "y": 0,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "humidity"
+          "unit": "percent"
         },
         "overrides": []
       },
@@ -123,8 +123,8 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
@@ -137,9 +137,9 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 2,
+        "x": 12,
         "y": 0,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -172,8 +172,8 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
@@ -186,9 +186,9 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 3,
+        "x": 18,
         "y": 0,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -221,8 +221,8 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
@@ -237,7 +237,7 @@
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -270,8 +270,8 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
@@ -284,9 +284,9 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 1,
+        "x": 6,
         "y": 4,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -319,8 +319,8 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
@@ -333,9 +333,9 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 2,
+        "x": 12,
         "y": 4,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -347,15 +347,15 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' THEN printf('%.0f\u00b0',wind_direction_degrees) ELSE wind_direction_state END AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
-          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' THEN printf('%.0f\u00b0',wind_direction_degrees) ELSE wind_direction_state END AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL THEN printf('%.0f\u00b0',wind_direction_degrees) WHEN wind_direction_state='DIRECTION' THEN 'DIRECTION UNDECODED' ELSE wind_direction_state END AS value FROM ranked WHERE rn=1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL THEN printf('%.0f\u00b0',wind_direction_degrees) WHEN wind_direction_state='DIRECTION' THEN 'DIRECTION UNDECODED' ELSE wind_direction_state END AS value FROM ranked WHERE rn=1",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-metar-sqlite"
           }
         }
       ],
-      "description": "Source direction in degrees from true north; CALM and VARIABLE are separate states.",
+      "description": "Uses the exact latest report. Numeric degrees are shown only when decoded; VARIABLE and CALM remain categorical; NOT_REPORTED and DIRECTION UNDECODED remain distinct.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -366,43 +366,68 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
     {
       "id": 8,
-      "title": "Latest observation (UTC)",
+      "title": "Latest observation (UTC) and age",
       "type": "stat",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 5,
+        "x": 18,
         "y": 4,
-        "w": 3,
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
         "defaults": {},
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observation UTC"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Age (min)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "m"
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT observation_time_utc AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
-          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT observation_time_utc AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT observation_epoch*1000 AS \"Observation UTC\", CAST(round((strftime('%s','now')-observation_epoch)/60.0) AS INTEGER) AS \"Age (min)\" FROM ranked WHERE rn=1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT observation_epoch*1000 AS \"Observation UTC\", CAST(round((strftime('%s','now')-observation_epoch)/60.0) AS INTEGER) AS \"Age (min)\" FROM ranked WHERE rn=1",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-metar-sqlite"
           }
         }
       ],
-      "description": "Source observation time in UTC; separate from API acquisition time.",
+      "description": "Source observation timestamp encoded as UTC epoch milliseconds for Grafana Stat compatibility, plus observation age. Independent of dashboard time range.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -413,56 +438,8 @@
         },
         "orientation": "auto",
         "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "id": 9,
-      "title": "Observation age (minutes)",
-      "type": "stat",
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "cfi-aqm-metar-sqlite"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 3,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "m"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT (strftime('%s','now')-observation_epoch)/60.0 AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
-          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT (strftime('%s','now')-observation_epoch)/60.0 AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-metar-sqlite"
-          }
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "none",
+        "graphMode": "none",
         "justifyMode": "auto"
       }
     },
@@ -476,9 +453,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 11,
         "w": 12,
-        "h": 7
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {},
@@ -510,14 +487,14 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 0,
-        "y": 19,
+        "x": 12,
+        "y": 11,
         "w": 12,
-        "h": 7
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "humidity"
+          "unit": "percent"
         },
         "overrides": []
       },
@@ -548,9 +525,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 19,
         "w": 12,
-        "h": 7
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
@@ -584,10 +561,10 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 0,
-        "y": 33,
+        "x": 12,
+        "y": 19,
         "w": 12,
-        "h": 7
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
@@ -622,8 +599,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
-        "w": 6,
+        "y": 27,
+        "w": 12,
         "h": 7
       },
       "fieldConfig": {
@@ -635,8 +612,8 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_degrees>=337.5 OR wind_direction_degrees<22.5 THEN 'N' WHEN wind_direction_degrees<67.5 THEN 'NE' WHEN wind_direction_degrees<112.5 THEN 'E' WHEN wind_direction_degrees<157.5 THEN 'SE' WHEN wind_direction_degrees<202.5 THEN 'S' WHEN wind_direction_degrees<247.5 THEN 'SW' WHEN wind_direction_degrees<292.5 THEN 'W' ELSE 'NW' END AS direction,COUNT(*) AS reports FROM selected WHERE revision_rank=1 AND wind_direction_state='DIRECTION' GROUP BY direction ORDER BY direction",
-          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_degrees>=337.5 OR wind_direction_degrees<22.5 THEN 'N' WHEN wind_direction_degrees<67.5 THEN 'NE' WHEN wind_direction_degrees<112.5 THEN 'E' WHEN wind_direction_degrees<157.5 THEN 'SE' WHEN wind_direction_degrees<202.5 THEN 'S' WHEN wind_direction_degrees<247.5 THEN 'SW' WHEN wind_direction_degrees<292.5 THEN 'W' ELSE 'NW' END AS direction,COUNT(*) AS reports FROM selected WHERE revision_rank=1 AND wind_direction_state='DIRECTION' GROUP BY direction ORDER BY direction",
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_degrees>=337.5 OR wind_direction_degrees<22.5 THEN 'N' WHEN wind_direction_degrees<67.5 THEN 'NE' WHEN wind_direction_degrees<112.5 THEN 'E' WHEN wind_direction_degrees<157.5 THEN 'SE' WHEN wind_direction_degrees<202.5 THEN 'S' WHEN wind_direction_degrees<247.5 THEN 'SW' WHEN wind_direction_degrees<292.5 THEN 'W' ELSE 'NW' END AS direction,COUNT(*) AS reports FROM selected WHERE revision_rank=1 AND wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL GROUP BY direction ORDER BY direction",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_degrees>=337.5 OR wind_direction_degrees<22.5 THEN 'N' WHEN wind_direction_degrees<67.5 THEN 'NE' WHEN wind_direction_degrees<112.5 THEN 'E' WHEN wind_direction_degrees<157.5 THEN 'SE' WHEN wind_direction_degrees<202.5 THEN 'S' WHEN wind_direction_degrees<247.5 THEN 'SW' WHEN wind_direction_degrees<292.5 THEN 'W' ELSE 'NW' END AS direction,COUNT(*) AS reports FROM selected WHERE revision_rank=1 AND wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL GROUP BY direction ORDER BY direction",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-metar-sqlite"
@@ -654,9 +631,9 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 6,
-        "y": 40,
-        "w": 6,
+        "x": 12,
+        "y": 27,
+        "w": 12,
         "h": 7
       },
       "fieldConfig": {
@@ -668,8 +645,8 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT wind_direction_state AS state,COUNT(*) AS reports FROM selected WHERE revision_rank=1 GROUP BY wind_direction_state ORDER BY state",
-          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT wind_direction_state AS state,COUNT(*) AS reports FROM selected WHERE revision_rank=1 GROUP BY wind_direction_state ORDER BY state",
+          "rawQueryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NULL THEN 'DIRECTION UNDECODED' ELSE wind_direction_state END AS state,COUNT(*) AS reports FROM selected WHERE revision_rank=1 GROUP BY wind_direction_state ORDER BY state",
+          "queryText": "WITH selected AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id,observation_epoch ORDER BY report_id DESC) AS revision_rank FROM metar_observation WHERE station_id='LQBK' AND observation_epoch BETWEEN CAST(${__from}/1000 AS INTEGER) AND CAST(${__to}/1000 AS INTEGER)) SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NULL THEN 'DIRECTION UNDECODED' ELSE wind_direction_state END AS state,COUNT(*) AS reports FROM selected WHERE revision_rank=1 GROUP BY wind_direction_state ORDER BY state",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-metar-sqlite"
@@ -687,8 +664,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 47,
-        "w": 6,
+        "y": 34,
+        "w": 12,
         "h": 4
       },
       "fieldConfig": {
@@ -708,7 +685,18 @@
           }
         }
       ],
-      "description": "Acquisition events are distinct from reports; duplicate retrievals do not create observations."
+      "description": "Acquisition events are distinct from reports; duplicate retrievals do not create observations.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "wrapText": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ]
+        }
+      }
     },
     {
       "id": 17,
@@ -719,9 +707,9 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 6,
-        "y": 47,
-        "w": 6,
+        "x": 12,
+        "y": 34,
+        "w": 12,
         "h": 4
       },
       "fieldConfig": {
@@ -740,7 +728,18 @@
             "uid": "cfi-aqm-metar-sqlite"
           }
         }
-      ]
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "wrapText": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ]
+        }
+      }
     },
     {
       "id": 18,
@@ -752,8 +751,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 51,
-        "w": 6,
+        "y": 38,
+        "w": 24,
         "h": 5
       },
       "fieldConfig": {
@@ -773,7 +772,18 @@
           }
         }
       ],
-      "description": "Shows the latest persisted reference-store verification. NOT ASSESSED when no audit row exists."
+      "description": "Shows the latest persisted reference-store verification. NOT ASSESSED when no audit row exists.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "wrapText": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ]
+        }
+      }
     },
     {
       "id": 19,
@@ -784,10 +794,10 @@
         "uid": "cfi-aqm-metar-sqlite"
       },
       "gridPos": {
-        "x": 6,
-        "y": 51,
-        "w": 6,
-        "h": 5
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 6
       },
       "fieldConfig": {
         "defaults": {},
@@ -805,7 +815,37 @@
             "uid": "cfi-aqm-metar-sqlite"
           }
         }
-      ]
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "wrapText": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ]
+        }
+      }
+    },
+    {
+      "id": 20,
+      "title": "Source and interpretation",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**LQBK is an airport terminal reference station.** Its METAR observations are not a city-wide meteorological average and are not ground truth for Banja Luka municipal monitoring sites. Source observation times are shown in UTC; humidity is derived from temperature and dew point."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     }
   ],
   "annotations": {
@@ -813,5 +853,6 @@
   },
   "templating": {
     "list": []
-  }
+  },
+  "description": "LQBK airport METAR reference observations, shown in UTC. Not a city-wide meteorological average."
 }

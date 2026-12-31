@@ -6,6 +6,8 @@ Status: development candidate; no production deployment performed.
 
 The dashboard reads only the separate sanitized METAR analytics publication at `/var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3` through datasource UID `cfi-aqm-metar-sqlite`. The METAR evidence database remains a separate input and is opened `mode=ro`; a consistent read is captured with SQLite's Backup API. The publisher projects allow-listed observation and acquisition fields into a same-filesystem `.staging` directory with mode 0700, validates it, then atomically replaces the prior analytics file. Grafana cannot traverse staging at any point. It does not copy evidence RAW files, RAW paths, request URLs, the request gate or service configuration. Grafana must receive read-only access to the analytics directory/file only.
 
+The publisher accepts a `.staging` directory owned by its service identity with mode 0700 or 2700; effective owner-only access is required, and no chmod is needed when setgid inheritance yields 2700.
+
 The active MET-003 trial is out of scope and must remain unchanged. This branch adds no service/timer activation and makes no API request.
 
 ## Source and time semantics

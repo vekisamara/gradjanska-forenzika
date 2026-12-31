@@ -1,31 +1,34 @@
 # AQM-MET-004 acceptance record
 
-## Development validation
+## FIX01 production acceptance supplied by owner
 
-- [x] Complete runtime import closure is two standalone files plus Python standard library; no acquisition adapter package import is required.
-- [x] Exact manifest-listed payload copies into a relocated application directory and runs with no repository source path or external `PYTHONPATH`.
-- [x] Relocated CLI publishes a synthetic reference store successfully and output passes SQLite integrity verification.
-- [x] Analytics source opened with SQLite URI `mode=ro`; source snapshot produced through SQLite Backup API.
-- [x] Standalone analytics publication validates `PRAGMA integrity_check` and atomically replaces only after success.
-- [x] Analytics projection excludes response RAW paths, full API request URLs, error details, request gate and service configuration.
-- [x] Repeated retrieval maps to one observation with acquisition count retained; corrected reports remain revisions.
-- [x] Wind conversion retains knots and explicitly derives m/s; missing values remain NULL; calm/variable states are separate.
-- [x] AWC JSON `altim` unit is hPa independent of A/Q raw report encoding.
-- [x] Grafana datasource URI is read-only and dashboard query targets are pinned to its dedicated UID.
-- [x] All provisioned dashboard SQL runs against synthetic analytics data.
-- [x] Failed source publication leaves the previous target byte-identical.
-- [x] Relocated CLI layout starts without `PYTHONPATH`.
-- [x] Proposed service and timer pass `systemd-analyze verify` in the local systemd parser.
-- [x] Existing accepted METAR adapter and reference-store tests pass alongside the new dashboard tests.
+At approximately 2026-12-31 19:36–19:37 CET, the owner reported the FIX01 payload active on `dva` with these backend checks PASS: standalone publisher, SQLite integrity, Grafana read-only access, source evidence isolation, staging isolation, Grafana 13.4.1 health, datasource/dashboard function through Grafana UI, and all three METAR timers active. FIX01 backup recorded: `/var/backups/cfi-aqm-met-004/fix01-20261231T183404Z`.
 
-Focused regression command: `python3 -m unittest tests.test_metar_analytics tests.test_metar_adapter tests.test_metar_reference_store -v` — 22 tests PASS.
+The owner’s visual check saw numeric values, time-series charts, acquisition statistics, evidence-integrity information and the original METAR report. Reported values were 16 °C, derived RH 48%, dew point 5 °C, wind speed 7.72 m/s, gust 13.4 m/s, altimeter 1004 hPa and observation age 36 minutes.
 
-## Production / owner acceptance
+This evidence accepts the FIX01 backend and basic dashboard function. It does not close the presentation defects addressed by FIX02: the layout, timestamp card and latest direction display still require visual verification after the dashboard-only correction.
 
-- NOT ASSESSED — production publisher, filesystem permissions and Grafana datasource have not been installed or exercised on `dva`.
-- NOT ASSESSED — MET-003 trial remains active; its first automatic acquisition and final acceptance are outside this change.
-- NOT ASSESSED — Grafana UI rendering and datasource API execution on the deployed Grafana instance.
-- NOT ASSESSED — production filesystem denial checks proving Grafana cannot traverse source DB, RAW or credential paths.
-- NOT ASSESSED — resumed deployment on `dva`, including Grafana API provisioning checks and post-activation timer state.
+The owner also confirmed staging mode `2700`, inherited from the analytics directory's setgid bit, with publisher ownership and effective staging isolation. `0700` and `2700` are both accepted; no production permission change was required.
 
-No production file, systemd unit, timer, Grafana configuration, collector or evidence was changed. No additional live API request was made.
+## FIX02 focused development validation
+
+- [x] Dashboard panel coordinates stay within the 24-column grid and no panels overlap.
+- [x] Eight latest-value cards occupy two rows of four.
+- [x] Four time-series panels occupy equal-width two-column layout.
+- [x] Latest timestamp SQL returns UTC epoch milliseconds and age; compatible with Stat rendering.
+- [x] Latest wind display distinguishes numeric direction, VARIABLE, CALM, NOT_REPORTED and DIRECTION UNDECODED using the same latest observation as the original-report panel.
+- [x] Synthetic cases confirm wind display state against the exact selected METAR report.
+- [x] Neutral Stat color treatment; RH uses `%`; no pressure-based health coloring.
+- [x] Existing Grafana installation is not extended with a wind-rose plugin; native direction distribution remains.
+- [x] All dashboard SQL queries execute against synthetic analytics data.
+- [x] UTC, 24-hour default range and 5-minute refresh remain set.
+
+Focused dashboard validation: `python3 -m unittest tests.test_metar_analytics -v` — 6 tests PASS. Payload checksums pass.
+
+## FIX02 production status
+
+- NOT ASSESSED — corrected dashboard has not been deployed or visually checked on `dva`.
+- NOT ASSESSED — post-reload Grafana panel layout, timestamp, exact latest direction and table readability.
+- NOT ASSESSED — dashboard-only provisioning reload on production.
+
+No production deployment, Grafana restart, timer change, data modification or live API request was made for FIX02.

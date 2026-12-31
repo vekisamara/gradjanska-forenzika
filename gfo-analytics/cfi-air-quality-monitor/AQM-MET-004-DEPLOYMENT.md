@@ -136,3 +136,85 @@ systemctl restart grafana-server
 systemctl is-active --quiet cfi-aqm-metar-collect.timer
 systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
 ```
+
+## AQM-MET-004-FIX02 dashboard-only deployment
+
+This procedure changes only `banja-luka-meteorological-reference.json`, then calls Grafana's dashboard provisioning reload endpoint. It does not restart Grafana, reload datasources, touch the publisher/database, or alter any METAR/municipal timer. Grafana documents `POST /api/admin/provisioning/dashboards/reload` as a provisioning reload that waits for dashboard state to be stored; this Admin API requires HTTP Basic authentication and a Grafana server administrator. See the [Grafana Admin HTTP API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/admin/).
+
+The payload commit is `FIX02_PAYLOAD_COMMIT` (replace this marker with the final pushed commit SHA). The owner runs this on `dva` after approval. It keeps a copy of the currently installed dashboard and confirms the three existing METAR timers are active before and after.
+
+```sh
+set -euo pipefail
+test "$(hostname -s)" = dva
+COMMIT='FIX02_PAYLOAD_COMMIT'
+REPO='/root/cfi-aqm-met004.XWVJQL/repo'
+GRAFANA_URL="${GRAFANA_URL:-http://192.168.101.136:3000}"
+DASH='/etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json'
+BACKUP="/var/backups/cfi-aqm-met-004/fix02-dashboard-$(date -u +%Y%m%dT%H%M%SZ)"
+
+systemctl is-active --quiet cfi-aqm-metar-collect.timer
+systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
+systemctl is-active --quiet cfi-aqm-metar-analytics-sync.timer
+
+git -C "$REPO" fetch --depth 1 origin "$COMMIT"
+git -C "$REPO" checkout --detach "$COMMIT"
+test "$(git -C "$REPO" rev-parse HEAD)" = "$COMMIT"
+cd "$REPO/gfo-analytics/cfi-air-quality-monitor"
+test -z "$(git -C "$REPO" status --porcelain)"
+sha256sum -c deploy/met004-fix02-dashboard.sha256
+
+install -d -m 0700 "$BACKUP"
+cp -a "$DASH" "$BACKUP/"
+install -o root -g grafana -m 0640 \
+  grafana/dashboards/banja-luka-meteorological-reference.json "$DASH"
+
+read -r -p 'Grafana server-admin login: ' GRAFANA_ADMIN_USER
+read -r -s -p 'Grafana server-admin password: ' GRAFANA_ADMIN_PASSWORD
+printf '\n'
+export GRAFANA_URL GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD
+python3 - <<'PY'
+import base64, json, os, urllib.request
+base=os.environ['GRAFANA_URL'].rstrip('/')
+credential=(os.environ['GRAFANA_ADMIN_USER']+':'+os.environ['GRAFANA_ADMIN_PASSWORD']).encode()
+auth='Basic '+base64.b64encode(credential).decode()
+def request(path, method='GET'):
+    req=urllib.request.Request(base+path, method=method,
+        headers={'Authorization':auth, 'Accept':'application/json'})
+    with urllib.request.urlopen(req, timeout=15) as response:
+        payload=response.read()
+        return json.loads(payload) if payload else {}
+health=request('/api/health')
+assert health.get('database') == 'ok', health
+reload_result=request('/api/admin/provisioning/dashboards/reload', 'POST')
+assert 'message' in reload_result, reload_result
+dashboard=request('/api/dashboards/uid/banja-luka-meteorological-reference')
+assert dashboard.get('dashboard',{}).get('uid') == 'banja-luka-meteorological-reference'
+assert dashboard.get('dashboard',{}).get('refresh') == '5m'
+assert dashboard.get('dashboard',{}).get('timezone') == 'utc'
+print('Grafana health, dashboard provisioning reload and dashboard API: PASS')
+PY
+unset GRAFANA_ADMIN_PASSWORD
+systemctl is-active --quiet grafana-server
+systemctl is-active --quiet cfi-aqm-metar-collect.timer
+systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
+systemctl is-active --quiet cfi-aqm-metar-analytics-sync.timer
+```
+
+The backup path is printed by the owner shell. After the reload, visually verify the two card rows, latest observation timestamp and age, wind direction against the exact latest original METAR report, neutral coloring and table readability. The script's API check proves provisioning and dashboard availability, not visual acceptance.
+
+### Dashboard-only rollback
+
+```sh
+set -euo pipefail
+DASH='/etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json'
+BACKUP='/var/backups/cfi-aqm-met-004/fix02-dashboard-UTC_TIMESTAMP'
+cp -a "$BACKUP/banja-luka-meteorological-reference.json" "$DASH"
+# Authenticate as an existing Grafana server administrator and POST:
+# http://192.168.101.136:3000/api/admin/provisioning/dashboards/reload
+systemctl is-active --quiet grafana-server
+systemctl is-active --quiet cfi-aqm-metar-collect.timer
+systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
+systemctl is-active --quiet cfi-aqm-metar-analytics-sync.timer
+```
+
+Rollback does not restart Grafana or alter any datasource, analytics data, evidence, publisher or timer.

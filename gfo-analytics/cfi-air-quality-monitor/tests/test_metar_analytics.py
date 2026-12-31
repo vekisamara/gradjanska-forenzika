@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import datetime as dt
 import json
 import os
 import shutil
@@ -131,6 +132,47 @@ class MetarAnalyticsTests(unittest.TestCase):
         self.assertFalse((install / "cfi_aqm_sources").exists())
         self.assertFalse((install / "src").exists())
 
+    def test_latest_wind_state_matches_exact_latest_report(self):
+        self.publish_fixture()
+        target = self.root / "direction-analytics.sqlite3"
+        dashboard = json.loads((ROOT / "grafana/dashboards/banja-luka-meteorological-reference.json").read_text())
+        direction_query = next(p for p in dashboard["panels"] if p["id"] == 7)["targets"][0]["queryText"]
+        report_query = next(p for p in dashboard["panels"] if p["id"] == 19)["targets"][0]["queryText"]
+
+        def assert_latest(expected_state, expected_token):
+            publish_metar_analytics(self.store.database, target)
+            con = sqlite3.connect(target)
+            try:
+                state = con.execute(direction_query).fetchone()[0]
+                report = con.execute(report_query).fetchone()[1]
+            finally:
+                con.close()
+            self.assertEqual(state, expected_state)
+            if expected_token:
+                self.assertIn(expected_token, report)
+
+        assert_latest("VARIABLE", "VRB02KT")
+
+        template = json.loads(self.body)[0]
+        def add_report(acq_id, epoch, raw, wind_direction, wind_speed):
+            item = dict(template)
+            item.update({"obsTime": epoch,
+                         "reportTime": f"2026-12-31 {dt.datetime.fromtimestamp(epoch, dt.timezone.utc):%H:%M:%S}.000Z",
+                         "receiptTime": f"2026-12-31 {dt.datetime.fromtimestamp(epoch, dt.timezone.utc):%H:%M:%S}.000Z",
+                         "rawOb": raw, "wdir": wind_direction, "wspd": wind_speed})
+            response = self.response(acq_id, json.dumps([item], separators=(",", ":")).encode())
+            self.store.record(response, PLAN, self.adapter.parse(response))
+            return assert_latest
+
+        add_report("aq-numeric", 1798686000, "METAR LQBK 310300Z 26005KT CAVOK 09/03 Q1013", 260, 5)
+        assert_latest("260°", "26005KT")
+        add_report("aq-calm", 1798686900, "METAR LQBK 310315Z 00000KT CAVOK 09/03 Q1013", 0, 0)
+        assert_latest("CALM", "00000KT")
+        add_report("aq-unreported", 1798687800, "METAR LQBK 310330Z CAVOK 09/03 Q1013", None, None)
+        assert_latest("NOT_REPORTED", "310330Z")
+        add_report("aq-undecoded", 1798688700, "METAR LQBK 310345Z 18005KT CAVOK 09/03 Q1013", None, 5)
+        assert_latest("DIRECTION UNDECODED", "18005KT")
+
     def test_dashboard_json_and_sql_queries_run_against_synthetic_publication(self):
         self.publish_fixture()
         target = self.root / "analytics.sqlite3"
@@ -140,6 +182,34 @@ class MetarAnalyticsTests(unittest.TestCase):
         self.assertEqual(dashboard["refresh"], "5m")
         self.assertEqual(dashboard["time"]["from"], "now-24h")
         self.assertEqual(len(dashboard["panels"]), 19)
+        dashboard_digest, dashboard_path = (ROOT / "deploy/met004-fix02-dashboard.sha256").read_text().split(maxsplit=1)
+        self.assertEqual(hashlib.sha256((ROOT / dashboard_path.strip()).read_bytes()).hexdigest(), dashboard_digest)
+        panels = dashboard["panels"]
+        for panel in panels:
+            pos = panel["gridPos"]
+            self.assertGreater(pos["w"], 0)
+            self.assertGreater(pos["h"], 0)
+            self.assertGreaterEqual(pos["x"], 0)
+            self.assertGreaterEqual(pos["y"], 0)
+            self.assertLessEqual(pos["x"] + pos["w"], 24, panel["title"])
+        for index, left in enumerate(panels):
+            a = left["gridPos"]
+            for right in panels[index + 1:]:
+                b = right["gridPos"]
+                overlaps = a["x"] < b["x"] + b["w"] and b["x"] < a["x"] + a["w"] and a["y"] < b["y"] + b["h"] and b["y"] < a["y"] + a["h"]
+                self.assertFalse(overlaps, f"panel overlap: {left['title']} / {right['title']}")
+        cards = [p for p in panels if 1 <= p["id"] <= 8]
+        self.assertEqual([(p["gridPos"]["x"], p["gridPos"]["y"]) for p in cards],
+                         [(0, 0), (6, 0), (12, 0), (18, 0), (0, 4), (6, 4), (12, 4), (18, 4)])
+        series = [p for p in panels if p["type"] == "timeseries"]
+        self.assertEqual(len(series), 4)
+        self.assertTrue(all(p["gridPos"]["w"] == 12 for p in series))
+        self.assertEqual([p["fieldConfig"]["defaults"].get("unit") for p in panels if p["title"] == "Latest RH (derived)" or p["title"] == "Relative humidity (derived)"], ["percent", "percent"])
+        self.assertTrue(all(p["options"]["colorMode"] == "none" for p in panels if p["type"] == "stat"))
+        timestamp_panel = next(p for p in panels if p["id"] == 8)
+        self.assertIn("dateTimeAsIso", json.dumps(timestamp_panel["fieldConfig"]["overrides"]))
+        notice = next(p for p in panels if p["id"] == 20)
+        self.assertIn("not a city-wide meteorological average", notice["options"]["content"])
         datasource = (ROOT / "grafana/provisioning/datasources/cfi-aqm-metar.yaml").read_text()
         self.assertIn("cfi-aqm-metar-sqlite", datasource)
         self.assertIn("mode=ro&_pragma=query_only(1)", datasource)
@@ -149,7 +219,8 @@ class MetarAnalyticsTests(unittest.TestCase):
         con.execute("PRAGMA query_only=ON")
         try:
             for p in dashboard["panels"]:
-                self.assertEqual(p["datasource"]["uid"], "cfi-aqm-metar-sqlite")
+                if p.get("targets"):
+                    self.assertEqual(p["datasource"]["uid"], "cfi-aqm-metar-sqlite")
                 for target_spec in p.get("targets", []):
                     sql = target_spec["queryText"].replace("${__from}/1000", "0").replace("${__to}/1000", "9999999999")
                     sql = sql.replace("${__from}", "0").replace("${__to}", "9999999999000")
@@ -159,6 +230,16 @@ class MetarAnalyticsTests(unittest.TestCase):
             temperature_rows = [row for row in con.execute(sql).fetchall() if row[1] == "Temperature"]
             self.assertEqual(len(temperature_rows), 2)
             self.assertIn((1798684200, "Temperature", 10.0), temperature_rows)
+            timestamp_panel = next(p for p in panels if p["id"] == 8)
+            timestamp_sql = timestamp_panel["targets"][0]["queryText"]
+            timestamp_row = con.execute(timestamp_sql).fetchone()
+            self.assertEqual(timestamp_row[0], 1798685100 * 1000)
+            self.assertIsInstance(timestamp_row[1], int)
+            direction_panel = next(p for p in panels if p["id"] == 7)
+            latest_direction = con.execute(direction_panel["targets"][0]["queryText"]).fetchone()[0]
+            self.assertEqual(latest_direction, "VARIABLE")
+            latest_report = con.execute(next(p for p in panels if p["id"] == 19)["targets"][0]["queryText"]).fetchone()[1]
+            self.assertIn("VRB02KT", latest_report)
             with self.assertRaises(sqlite3.OperationalError):
                 con.execute("INSERT INTO metar_acquisition VALUES('no-write','a','b',200,'parsed',NULL)")
         finally:

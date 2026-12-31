@@ -89,7 +89,7 @@ Until those answers arrive, unconfirmed semantics stay visible and no cross-sour
 
 Focused tests use a synthetic fixture only and cover disabled-live behavior, station mapping/coordinates, source-time preservation, numeric and missing sentinels, deduplication/corrections, exact RAW bytes/SHA-256/acquisition metadata, feed request serialization, persistent rate/backoff gating and malformed/wrong-source rejection. No RHMZRS acquisition is enabled in the adapter by default. Production access, historical availability, server rendering and permission/reuse approval are NOT ASSESSED.
 
-`deploy/met005-source-payload.sha256` records the review candidate source/documentation files. The implementation commit and review status are recorded in the final review handoff; this branch is not a deployment approval.
+Implementation payload commit: `a1ce47cecea674828097f349874de6fe4ef58a61`. `deploy/met005-source-payload.sha256` records the review candidate source/documentation files. Review status: submitted for review against `dev/cfi-aqm-met-004`; not merged. This branch is not a deployment approval.
 
 ## Sources
 

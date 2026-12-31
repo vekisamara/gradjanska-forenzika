@@ -1,0 +1,50 @@
+[
+  {
+    "icaoId": "LQBK",
+    "receiptTime": "2026-12-31 02:31:02.000Z",
+    "obsTime": 1798684200,
+    "reportTime": "2026-12-31 02:30:00.000Z",
+    "temp": 9,
+    "dewp": 3,
+    "wdir": 170,
+    "wspd": 5,
+    "wgst": null,
+    "altim": 1013,
+    "rawOb": "METAR LQBK 310230Z 17005KT 130V190 CAVOK 09/03 Q1013 NOSIG",
+    "lat": 44.941397,
+    "lon": 17.297475,
+    "elev": 122.2248
+  },
+  {
+    "icaoId": "LQBK",
+    "receiptTime": "2026-12-31 02:31:02.000Z",
+    "obsTime": 1798684200,
+    "reportTime": "2026-12-31 02:30:00.000Z",
+    "temp": 9,
+    "dewp": 3,
+    "wdir": 170,
+    "wspd": 5,
+    "wgst": null,
+    "altim": 1013,
+    "rawOb": "METAR LQBK 310230Z 17005KT 130V190 CAVOK 09/03 Q1013 NOSIG",
+    "lat": 44.941397,
+    "lon": 17.297475,
+    "elev": 122.2248
+  },
+  {
+    "icaoId": "LQBK",
+    "receiptTime": "2026-12-31 02:45:02.000Z",
+    "obsTime": 1798685100,
+    "reportTime": "2026-12-31 02:45:00.000Z",
+    "temp": 9,
+    "dewp": 3,
+    "wdir": "VRB",
+    "wspd": 2,
+    "wgst": null,
+    "altim": 1013,
+    "rawOb": "METAR LQBK 310245Z VRB02KT CAVOK 09/03 Q1013 NOSIG",
+    "lat": 44.941397,
+    "lon": 17.297475,
+    "elev": 122.2248
+  }
+]

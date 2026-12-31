@@ -141,12 +141,12 @@ systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
 
 This procedure changes only `banja-luka-meteorological-reference.json`, then calls Grafana's dashboard provisioning reload endpoint. It does not restart Grafana, reload datasources, touch the publisher/database, or alter any METAR/municipal timer. Grafana documents `POST /api/admin/provisioning/dashboards/reload` as a provisioning reload that waits for dashboard state to be stored; this Admin API requires HTTP Basic authentication and a Grafana server administrator. See the [Grafana Admin HTTP API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/admin/).
 
-The payload commit is `FIX02_PAYLOAD_COMMIT` (replace this marker with the final pushed commit SHA). The owner runs this on `dva` after approval. It keeps a copy of the currently installed dashboard and confirms the three existing METAR timers are active before and after.
+The payload commit is pinned to `af432bac2399a5b1b6a01c5a06c3fc1a4a51a7b7`. The owner runs this on `dva` after approval. It keeps a copy of the currently installed dashboard and confirms the three existing METAR timers are active before and after.
 
 ```sh
 set -euo pipefail
 test "$(hostname -s)" = dva
-COMMIT='FIX02_PAYLOAD_COMMIT'
+COMMIT='af432bac2399a5b1b6a01c5a06c3fc1a4a51a7b7'
 REPO='/root/cfi-aqm-met004.XWVJQL/repo'
 GRAFANA_URL="${GRAFANA_URL:-http://192.168.101.136:3000}"
 DASH='/etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json'

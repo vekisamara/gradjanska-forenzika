@@ -1,23 +1,66 @@
 {
   "uid": "cfi-aqm-integrity",
   "title": "Data Integrity & Monitoring",
-  "description": "The monitor_status panel is refreshed every five minutes. Endpoint success, source-measurement age, RAW integrity and disk capacity are distinct signals.",
+  "description": "Latest collector/RAW status is a point-in-time snapshot; source measurement freshness is reported separately from endpoint availability.",
   "tags": [
-    "cfi-aqm"
+    "cfi-aqm",
+    "v0.2"
   ],
   "timezone": "Europe/Sarajevo",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5m",
   "time": {
     "from": "now-24h",
     "to": "now"
   },
+  "timepicker": {
+    "time_options": [
+      "1h",
+      "6h",
+      "24h",
+      "7d",
+      "30d"
+    ],
+    "refresh_intervals": [
+      "5m",
+      "15m",
+      "30m"
+    ]
+  },
   "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "station",
+        "label": "Stations",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "cfi-aqm-sqlite"
+        },
+        "query": "SELECT station_label AS __text, station_id AS __value FROM measurement_contract GROUP BY station_id, station_label ORDER BY station_label",
+        "definition": "SELECT station_label AS __text, station_id AS __value FROM measurement_contract GROUP BY station_id, station_label ORDER BY station_label",
+        "multi": true,
+        "includeAll": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
-      "title": "Acquisition, RAW integrity and disk status (last analytics sync)",
+      "title": "Latest acquisition, RAW integrity, storage and analytics status — ignores dashboard time range",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -29,29 +72,29 @@
         "w": 24,
         "h": 8
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
       "targets": [
         {
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "SELECT key, value FROM monitor_status ORDER BY key",
-          "queryText": "SELECT key, value FROM monitor_status ORDER BY key",
+          "rawQueryText": "SELECT key,value FROM monitor_status ORDER BY key",
+          "queryText": "SELECT key,value FROM monitor_status ORDER BY key",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
     },
     {
       "id": 2,
-      "title": "Latest measurement age (ambiguous/nonexistent times stay unknown)",
+      "title": "Latest first-seen payload age and station availability — source observation age NOT ASSESSED",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -63,29 +106,30 @@
         "w": 24,
         "h": 7
       },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        MAX(r.first_seen_utc) AS latest_first_seen_utc,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' THEN o.field END) AS wall_time_fields,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' THEN o.field END) AS unparsed_time_fields,\n        COUNT(DISTINCT o.field) AS numeric_fields\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_first_seen_utc,latest_acquisition_utc,numeric_fields,wall_time_fields,unparsed_time_fields,\n CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER) AS first_seen_age_seconds,\n CASE WHEN latest_first_seen_utc IS NULL THEN 'unknown first-seen time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)>900 THEN 'stale by first-seen time (>15m heuristic)'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)<-300 THEN 'future first-seen time; clock issue'\n      ELSE 'recent by first-seen time (source age not assessed)' END AS freshness\nFROM station_last ORDER BY station",
+          "queryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        MAX(r.first_seen_utc) AS latest_first_seen_utc,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' THEN o.field END) AS wall_time_fields,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' THEN o.field END) AS unparsed_time_fields,\n        COUNT(DISTINCT o.field) AS numeric_fields\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_first_seen_utc,latest_acquisition_utc,numeric_fields,wall_time_fields,unparsed_time_fields,\n CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER) AS first_seen_age_seconds,\n CASE WHEN latest_first_seen_utc IS NULL THEN 'unknown first-seen time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)>900 THEN 'stale by first-seen time (>15m heuristic)'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)<-300 THEN 'future first-seen time; clock issue'\n      ELSE 'recent by first-seen time (source age not assessed)' END AS freshness\nFROM station_last ORDER BY station",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
       "fieldConfig": {
         "defaults": {
           "unit": "short"
         },
         "overrides": []
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT station_id, source_time_raw, source_time_status, source_time_utc, first_seen_utc,\n CASE WHEN source_time_status!='unambiguous_local_time' THEN 'unknown'\n      WHEN julianday('now')-julianday(source_time_utc)>0.0104167 THEN 'stale > 15m'\n      ELSE 'within 15m' END AS freshness\nFROM sample_revision WHERE period='current'\n AND sample_id IN (SELECT max(sample_id) FROM sample_revision WHERE period='current' GROUP BY station_id)\nORDER BY station_id",
-          "queryText": "SELECT station_id, source_time_raw, source_time_status, source_time_utc, first_seen_utc,\n CASE WHEN source_time_status!='unambiguous_local_time' THEN 'unknown'\n      WHEN julianday('now')-julianday(source_time_utc)>0.0104167 THEN 'stale > 15m'\n      ELSE 'within 15m' END AS freshness\nFROM sample_revision WHERE period='current'\n AND sample_id IN (SELECT max(sample_id) FROM sample_revision WHERE period='current' GROUP BY station_id)\nORDER BY station_id",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ]
+      "description": "Endpoint/acquisition availability and first-seen age are separate from source-observation freshness. Source timezone is unconfirmed; first-seen age is a monitoring heuristic, not source observation age."
     },
     {
       "id": 3,
-      "title": "Repeated acquisition links (same revision observed more than once)",
+      "title": "Acquisition attempts in selected range (endpoint health)",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -94,81 +138,101 @@
       "gridPos": {
         "x": 0,
         "y": 15,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
+        "w": 24,
+        "h": 8
       },
       "targets": [
         {
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "SELECT sample_id, station_id, period, source_time_raw, count(*) AS acquisitions\nFROM sample_revision JOIN sample_acquisition USING(sample_id)\nGROUP BY sample_id HAVING count(*)>1 ORDER BY acquisitions DESC",
-          "queryText": "SELECT sample_id, station_id, period, source_time_raw, count(*) AS acquisitions\nFROM sample_revision JOIN sample_acquisition USING(sample_id)\nGROUP BY sample_id HAVING count(*)>1 ORDER BY acquisitions DESC",
+          "rawQueryText": "SELECT acquisition_id,source_id,requested_at_utc,completed_at_utc,http_status,validation_status,collector_version\nFROM acquisition\nWHERE julianday(completed_at_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch')\n AND julianday(completed_at_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch')\nORDER BY completed_at_utc",
+          "queryText": "SELECT acquisition_id,source_id,requested_at_utc,completed_at_utc,http_status,validation_status,collector_version\nFROM acquisition\nWHERE julianday(completed_at_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch')\n AND julianday(completed_at_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch')\nORDER BY completed_at_utc",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
     },
     {
       "id": 4,
-      "title": "Current values",
+      "title": "Evidence diagnostics in selected acquisition range",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
       },
       "gridPos": {
-        "x": 12,
-        "y": 15,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 12
       },
       "targets": [
         {
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "SELECT r.station_id, r.period, r.source_time_raw, r.first_seen_utc,\n o.field, o.raw_value, o.numeric_value, o.unit, r.payload_digest, r.sample_id\nFROM sample_revision r JOIN observation o USING(sample_id)\nWHERE r.station_id IN (${station:sqlstring}) AND r.period='current'\nORDER BY r.station_id, o.field",
-          "queryText": "SELECT r.station_id, r.period, r.source_time_raw, r.first_seen_utc,\n o.field, o.raw_value, o.numeric_value, o.unit, r.payload_digest, r.sample_id\nFROM sample_revision r JOIN observation o USING(sample_id)\nWHERE r.station_id IN (${station:sqlstring}) AND r.period='current'\nORDER BY r.station_id, o.field",
+          "rawQueryText": "SELECT a.completed_at_utc AS acquisition_time_utc,r.station_id,r.period,r.source_time_raw,\n r.source_time_utc,r.source_time_status,r.first_seen_utc,o.field,o.raw_value,o.numeric_value,\n o.unit AS collector_unit_assumption,mc.confirmation_status AS unit_status,r.payload_digest,r.sample_id,a.acquisition_id\nFROM acquisition a JOIN sample_acquisition sa USING(acquisition_id)\nJOIN sample_revision r USING(sample_id) JOIN observation o USING(sample_id)\nLEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\nWHERE julianday(a.completed_at_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch')\n AND julianday(a.completed_at_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch')\n AND r.station_id IN (${station:sqlstring})\nORDER BY a.completed_at_utc DESC,r.station_id,o.field",
+          "queryText": "SELECT a.completed_at_utc AS acquisition_time_utc,r.station_id,r.period,r.source_time_raw,\n r.source_time_utc,r.source_time_status,r.first_seen_utc,o.field,o.raw_value,o.numeric_value,\n o.unit AS collector_unit_assumption,mc.confirmation_status AS unit_status,r.payload_digest,r.sample_id,a.acquisition_id\nFROM acquisition a JOIN sample_acquisition sa USING(acquisition_id)\nJOIN sample_revision r USING(sample_id) JOIN observation o USING(sample_id)\nLEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\nWHERE julianday(a.completed_at_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch')\n AND julianday(a.completed_at_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch')\n AND r.station_id IN (${station:sqlstring})\nORDER BY a.completed_at_utc DESC,r.station_id,o.field",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Includes source raw labels, first seen and acquisition time separately. `collector_unit_assumption` is not a confirmed measurement unit."
     },
     {
       "id": 5,
-      "title": "Collector and RAW integrity checks run on source host (not present in analytics copy)",
-      "type": "text",
+      "title": "Repeated acquisition links in selected range",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 35,
         "w": 24,
-        "h": 4
+        "h": 8
       },
-      "options": {
-        "mode": "markdown",
-        "content": "A stale or missing source timestamp is marked separately from endpoint availability. RAW integrity is recomputed during each sync. Check the original collector CLI for failure details; those private strings are omitted here."
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT r.station_id,r.period,r.source_time_raw,r.source_time_utc,COUNT(*) AS acquisition_count,\n MIN(a.completed_at_utc) AS first_acquired_utc,MAX(a.completed_at_utc) AS last_acquired_utc,r.payload_digest,r.sample_id\nFROM sample_revision r JOIN sample_acquisition sa USING(sample_id) JOIN acquisition a USING(acquisition_id)\nWHERE julianday(a.completed_at_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch')\n AND julianday(a.completed_at_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch')\n AND r.station_id IN (${station:sqlstring})\nGROUP BY r.sample_id HAVING COUNT(*)>1 ORDER BY acquisition_count DESC,last_acquired_utc DESC",
+          "queryText": "SELECT r.station_id,r.period,r.source_time_raw,r.source_time_utc,COUNT(*) AS acquisition_count,\n MIN(a.completed_at_utc) AS first_acquired_utc,MAX(a.completed_at_utc) AS last_acquired_utc,r.payload_digest,r.sample_id\nFROM sample_revision r JOIN sample_acquisition sa USING(sample_id) JOIN acquisition a USING(acquisition_id)\nWHERE julianday(a.completed_at_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch')\n AND julianday(a.completed_at_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch')\n AND r.station_id IN (${station:sqlstring})\nGROUP BY r.sample_id HAVING COUNT(*)>1 ORDER BY acquisition_count DESC,last_acquired_utc DESC",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
       }
     },
     {
       "id": 6,
-      "title": "Observed coverage by station and source period (not expected-slot completeness)",
+      "title": "Coverage by first-seen time and source timestamp eligibility",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -176,56 +240,64 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 43,
         "w": 24,
         "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
       },
       "targets": [
         {
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "SELECT station_id, period, count(*) AS unique_revisions,\n count(DISTINCT source_time_raw) AS distinct_source_labels,\n min(first_seen_utc) AS first_discovery_utc, max(first_seen_utc) AS latest_discovery_utc\nFROM sample_revision GROUP BY station_id,period ORDER BY station_id,period",
-          "queryText": "SELECT station_id, period, count(*) AS unique_revisions,\n count(DISTINCT source_time_raw) AS distinct_source_labels,\n min(first_seen_utc) AS first_discovery_utc, max(first_seen_utc) AS latest_discovery_utc\nFROM sample_revision GROUP BY station_id,period ORDER BY station_id,period",
+          "rawQueryText": "SELECT r.station_id,r.period,\n COUNT(DISTINCT CASE WHEN julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS revisions_first_seen_in_range,\n COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' AND julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS source_time_timezone_unconfirmed,\n COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' AND julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS source_time_unparsed,\n COUNT(DISTINCT CASE WHEN r.source_time_utc IS NOT NULL AND julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS source_time_utc_eligible\nFROM sample_revision r WHERE r.station_id IN (${station:sqlstring})\nGROUP BY r.station_id,r.period ORDER BY r.station_id,r.period",
+          "queryText": "SELECT r.station_id,r.period,\n COUNT(DISTINCT CASE WHEN julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS revisions_first_seen_in_range,\n COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' AND julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS source_time_timezone_unconfirmed,\n COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' AND julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS source_time_unparsed,\n COUNT(DISTINCT CASE WHEN r.source_time_utc IS NOT NULL AND julianday(r.first_seen_utc)>=julianday(CAST(${__from}/1000.0 AS REAL),'unixepoch') AND julianday(r.first_seen_utc)<=julianday(CAST(${__to}/1000.0 AS REAL),'unixepoch') THEN r.sample_id END) AS source_time_utc_eligible\nFROM sample_revision r WHERE r.station_id IN (${station:sqlstring})\nGROUP BY r.station_id,r.period ORDER BY r.station_id,r.period",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
           }
         }
-      ]
-    }
-  ],
-  "templating": {
-    "list": [
-      {
-        "name": "station",
-        "label": "Station",
-        "type": "query",
-        "datasource": {
-          "type": "frser-sqlite-datasource",
-          "uid": "cfi-aqm-sqlite"
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
         },
-        "query": "SELECT DISTINCT station_id FROM sample_revision ORDER BY station_id",
-        "refresh": 1,
-        "includeAll": true,
-        "multi": true,
-        "sort": 1,
-        "current": {
-          "selected": true,
-          "text": "All",
-          "value": [
-            "$__all"
-          ]
+        "overrides": []
+      },
+      "description": "Coverage window uses first_seen_utc so rows with invalid or timezone-unconfirmed source timestamps can still be counted without assigning them a source-time instant."
+    },
+    {
+      "id": 7,
+      "title": "Measurement contract and unit confirmation status",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT station_id,station_label,field AS source_field,measurement_unit,averaging_period,confirmation_status,supporting_source_reference,verification_date,notes\nFROM measurement_contract WHERE station_id IN (${station:sqlstring}) ORDER BY station_label,field",
+          "queryText": "SELECT station_id,station_label,field AS source_field,measurement_unit,averaging_period,confirmation_status,supporting_source_reference,verification_date,notes\nFROM measurement_contract WHERE station_id IN (${station:sqlstring}) ORDER BY station_label,field",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
         },
-        "hide": 0,
-        "definition": "SELECT DISTINCT station_id FROM sample_revision ORDER BY station_id"
+        "overrides": []
       }
-    ]
-  }
+    }
+  ]
 }

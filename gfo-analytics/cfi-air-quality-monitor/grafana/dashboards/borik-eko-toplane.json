@@ -1,23 +1,66 @@
 {
   "uid": "cfi-aqm-borik",
-  "title": "Borik / Eko toplane",
-  "description": "Wind unit and direction convention are not validated. No wind rose or source attribution is shown.",
+  "title": "Borik / Eko Toplane — evidence and patterns",
+  "description": "Potential relationship is a hypothesis only. No facility operating feed, confirmed units, or confirmed wind convention is available; no causal claim or wind rose is shown.",
   "tags": [
-    "cfi-aqm"
+    "cfi-aqm",
+    "v0.2"
   ],
   "timezone": "Europe/Sarajevo",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5m",
   "time": {
     "from": "now-24h",
     "to": "now"
   },
+  "timepicker": {
+    "time_options": [
+      "1h",
+      "6h",
+      "24h",
+      "7d",
+      "30d"
+    ],
+    "refresh_intervals": [
+      "5m",
+      "15m",
+      "30m"
+    ]
+  },
   "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "station",
+        "label": "Stations",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "cfi-aqm-sqlite"
+        },
+        "query": "SELECT station_label AS __text, station_id AS __value FROM measurement_contract GROUP BY station_id, station_label ORDER BY station_label",
+        "definition": "SELECT station_label AS __text, station_id AS __value FROM measurement_contract GROUP BY station_id, station_label ORDER BY station_label",
+        "multi": true,
+        "includeAll": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
-      "title": "Borik current parameters — units only where source contract confirms",
+      "title": "FIXED STATION — Borik latest by source wall-time label (timezone unconfirmed; ignores range)",
       "type": "table",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -27,31 +70,67 @@
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 9
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
+        "h": 11
       },
       "targets": [
         {
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "SELECT r.station_id, r.period, r.source_time_raw, r.first_seen_utc,\n o.field, o.raw_value, o.numeric_value, o.unit, r.payload_digest, r.sample_id\nFROM sample_revision r JOIN observation o USING(sample_id)\nWHERE r.station_id='bl-borik' AND r.period='current'\nORDER BY r.station_id, o.field",
-          "queryText": "SELECT r.station_id, r.period, r.source_time_raw, r.first_seen_utc,\n o.field, o.raw_value, o.numeric_value, o.unit, r.payload_digest, r.sample_id\nFROM sample_revision r JOIN observation o USING(sample_id)\nWHERE r.station_id='bl-borik' AND r.period='current'\nORDER BY r.station_id, o.field",
+          "rawQueryText": "WITH candidates AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        r.period,r.source_time_raw,r.source_time_utc,r.source_time_status,r.source_time_local_order,\n        r.first_seen_utc,r.payload_digest,r.sample_id,o.field,o.raw_value,o.numeric_value,\n        mc.measurement_unit,mc.confirmation_status,mc.averaging_period,\n        (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) AS last_received_at_utc,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          CASE WHEN r.source_time_local_order IS NOT NULL THEN 1 ELSE 0 END DESC,\n          r.source_time_local_order DESC,r.sample_id DESC) AS latest_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id='bl-borik'\n)\nSELECT station,station_id,field AS pollutant,numeric_value AS raw_numeric_value,\n       CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN measurement_unit ELSE 'UNIT/PERIOD NOT CONFIRMED' END AS unit_label,\n       COALESCE(confirmation_status,'NOT AVAILABLE') AS unit_status,averaging_period,\n       source_time_raw,source_time_local_order,source_time_utc,source_time_status,\n       NULL AS observation_age_seconds,'not assessable: source timezone unconfirmed' AS freshness,\n       last_received_at_utc,first_seen_utc,payload_digest,sample_id\nFROM candidates WHERE latest_rank=1 ORDER BY station,field",
+          "queryText": "WITH candidates AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        r.period,r.source_time_raw,r.source_time_utc,r.source_time_status,r.source_time_local_order,\n        r.first_seen_utc,r.payload_digest,r.sample_id,o.field,o.raw_value,o.numeric_value,\n        mc.measurement_unit,mc.confirmation_status,mc.averaging_period,\n        (SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id) AS last_received_at_utc,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          CASE WHEN r.source_time_local_order IS NOT NULL THEN 1 ELSE 0 END DESC,\n          r.source_time_local_order DESC,r.sample_id DESC) AS latest_rank\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id='bl-borik'\n)\nSELECT station,station_id,field AS pollutant,numeric_value AS raw_numeric_value,\n       CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN measurement_unit ELSE 'UNIT/PERIOD NOT CONFIRMED' END AS unit_label,\n       COALESCE(confirmation_status,'NOT AVAILABLE') AS unit_status,averaging_period,\n       source_time_raw,source_time_local_order,source_time_utc,source_time_status,\n       NULL AS observation_age_seconds,'not assessable: source timezone unconfirmed' AS freshness,\n       last_received_at_utc,first_seen_utc,payload_digest,sample_id\nFROM candidates WHERE latest_rank=1 ORDER BY station,field",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Latest by parseable source wall-clock label, with deterministic sample revision tie-break; reacquisition time cannot make an older observation latest. Source timezone is unconfirmed, so observation age is NOT ASSESSED. First-seen and last-received times remain separate."
     },
     {
       "id": 2,
-      "title": "Borik / comparison stations: PM and confirmed gases",
+      "title": "Latest first-seen payload age and station availability — source observation age NOT ASSESSED",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        MAX(r.first_seen_utc) AS latest_first_seen_utc,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' THEN o.field END) AS wall_time_fields,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' THEN o.field END) AS unparsed_time_fields,\n        COUNT(DISTINCT o.field) AS numeric_fields\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_first_seen_utc,latest_acquisition_utc,numeric_fields,wall_time_fields,unparsed_time_fields,\n CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER) AS first_seen_age_seconds,\n CASE WHEN latest_first_seen_utc IS NULL THEN 'unknown first-seen time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)>900 THEN 'stale by first-seen time (>15m heuristic)'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)<-300 THEN 'future first-seen time; clock issue'\n      ELSE 'recent by first-seen time (source age not assessed)' END AS freshness\nFROM station_last ORDER BY station",
+          "queryText": "WITH station_last AS (\n SELECT r.station_id,CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS station,\n        MAX(r.first_seen_utc) AS latest_first_seen_utc,\n        MAX((SELECT MAX(a.completed_at_utc) FROM sample_acquisition sa JOIN acquisition a USING(acquisition_id) WHERE sa.sample_id=r.sample_id)) AS latest_acquisition_utc,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='timezone_unconfirmed' THEN o.field END) AS wall_time_fields,\n        COUNT(DISTINCT CASE WHEN r.source_time_status='unparsed' THEN o.field END) AS unparsed_time_fields,\n        COUNT(DISTINCT o.field) AS numeric_fields\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring}) AND o.numeric_value IS NOT NULL\n GROUP BY r.station_id\n)\nSELECT station,station_id,latest_first_seen_utc,latest_acquisition_utc,numeric_fields,wall_time_fields,unparsed_time_fields,\n CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER) AS first_seen_age_seconds,\n CASE WHEN latest_first_seen_utc IS NULL THEN 'unknown first-seen time'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)>900 THEN 'stale by first-seen time (>15m heuristic)'\n      WHEN CAST(strftime('%s','now') AS INTEGER)-CAST(strftime('%s',latest_first_seen_utc) AS INTEGER)<-300 THEN 'future first-seen time; clock issue'\n      ELSE 'recent by first-seen time (source age not assessed)' END AS freshness\nFROM station_last ORDER BY station",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Endpoint/acquisition availability and first-seen age are separate from source-observation freshness. Source timezone is unconfirmed; first-seen age is a monitoring heuristic, not source observation age."
+    },
+    {
+      "id": 3,
+      "title": "PM2.5 — first-seen time; source timezone/unit unconfirmed",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -59,15 +138,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 17,
         "w": 24,
-        "h": 10
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
+        "h": 8
       },
       "targets": [
         {
@@ -76,40 +149,1634 @@
           "timeColumns": [
             "time"
           ],
-          "rawQueryText": "SELECT CAST(strftime('%s', a.completed_at_utc) AS INTEGER) AS time, r.station_id || ' ' || o.field AS metric,\n o.numeric_value AS value, r.source_time_raw\nFROM acquisition a JOIN sample_acquisition sa USING(acquisition_id)\nJOIN sample_revision r USING(sample_id) JOIN observation o USING(sample_id)\nWHERE a.validation_status='valid' AND r.period='current' AND r.station_id IN (${station:sqlstring})\n AND o.field IN ('PM2.5','PM10','NO2','SO2','O3')\n AND CAST(strftime('%s', a.completed_at_utc) AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n AND CAST(strftime('%s', a.completed_at_utc) AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\nORDER BY time",
-          "queryText": "SELECT CAST(strftime('%s', a.completed_at_utc) AS INTEGER) AS time, r.station_id || ' ' || o.field AS metric,\n o.numeric_value AS value, r.source_time_raw\nFROM acquisition a JOIN sample_acquisition sa USING(acquisition_id)\nJOIN sample_revision r USING(sample_id) JOIN observation o USING(sample_id)\nWHERE a.validation_status='valid' AND r.period='current' AND r.station_id IN (${station:sqlstring})\n AND o.field IN ('PM2.5','PM10','NO2','SO2','O3')\n AND CAST(strftime('%s', a.completed_at_utc) AS INTEGER) >= CAST(${__from}/1000 AS INTEGER)\n AND CAST(strftime('%s', a.completed_at_utc) AS INTEGER) <= CAST(${__to}/1000 AS INTEGER)\nORDER BY time",
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM2.5' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM2.5' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
           }
         }
-      ]
-    }
-  ],
-  "templating": {
-    "list": [
-      {
-        "name": "station",
-        "type": "query",
-        "label": "Stanica",
-        "datasource": {
-          "type": "frser-sqlite-datasource",
-          "uid": "cfi-aqm-sqlite"
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
         },
-        "query": "SELECT DISTINCT station_id FROM sample_revision ORDER BY station_id",
-        "multi": true,
-        "includeAll": true,
-        "current": {
-          "selected": true,
-          "text": [
-            "All"
-          ],
-          "value": [
-            "$__all"
-          ]
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
         },
-        "refresh": 2
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
-    ]
-  }
+    },
+    {
+      "id": 4,
+      "title": "PM10 — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM10' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='PM10' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "NO2 — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "SO2 — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='SO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='SO2' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "CO — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='CO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='CO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "O3 — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='O3' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='O3' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "NO — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='NO' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "soot — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='soot' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='soot' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "title": "Temperature — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 81,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='temperature' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='temperature' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "title": "Humidity — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 89,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='humidity' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='humidity' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "title": "Pressure — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 97,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='pressure' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='pressure' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "title": "Wind speed — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 105,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_speed' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_speed' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "title": "Wind direction (raw numeric; convention unconfirmed) — first-seen time; source timezone/unit unconfirmed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 113,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ],
+          "rawQueryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_direction' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "queryText": "WITH points AS (\n SELECT CAST(strftime('%s',r.first_seen_utc) AS INTEGER) AS time,\n        CASE r.station_id WHEN 'bl-borik' THEN 'Borik' WHEN 'bl-centar' THEN 'Centar' WHEN 'bl-paprikovac' THEN 'Paprikovac' ELSE r.station_id END AS metric,\n        o.numeric_value AS value\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND r.source_time_local_order IS NOT NULL\n   AND o.field='wind_direction' AND r.station_id IN (${station:sqlstring})\n), lagged AS (\n SELECT time,metric,value,LAG(time) OVER (PARTITION BY metric ORDER BY time) AS previous_time FROM points\n), plot_rows AS (\n SELECT time,metric,value FROM lagged\n WHERE time>=CAST(${__from}/1000 AS INTEGER) AND time<=CAST(${__to}/1000 AS INTEGER)\n UNION ALL\n SELECT CAST((previous_time+time)/2 AS INTEGER),metric,NULL FROM lagged\n WHERE previous_time IS NOT NULL AND time-previous_time>900\n   AND CAST((previous_time+time)/2 AS INTEGER)>=CAST(${__from}/1000 AS INTEGER)\n   AND CAST((previous_time+time)/2 AS INTEGER)<=CAST(${__to}/1000 AS INTEGER)\n)\nSELECT time,metric,value FROM plot_rows ORDER BY time,metric",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "spanNulls": false,
+            "connectNulls": false,
+            "showPoints": "always",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Borik"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Centar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paprikovac"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Timestamp is first_seen_utc because the source timestamp timezone is not confirmed. Raw source timestamp remains in evidence diagnostics. Raw values/units are not certified for comparisons. NULL is a >900-second collection-gap heuristic, not an observed value.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "title": "Research interpretation status",
+      "type": "text",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 121,
+        "w": 24,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Observation:** values and source labels are preserved.  \n**Analytical finding:** no unit-qualified source-attribution finding is currently produced.  \n**Hypothesis:** Borik observations may vary during documented Eko Toplane operating windows under comparable meteorology.  \n**Verified conclusion:** none.  \nA visible association is not evidence that Eko Toplane caused a measured value. Pollutant units/averaging, wind semantics, facility operations and location must be independently confirmed first."
+      }
+    }
+  ]
 }

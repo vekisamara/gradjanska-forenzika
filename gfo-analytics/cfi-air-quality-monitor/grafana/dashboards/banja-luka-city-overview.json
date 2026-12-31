@@ -1,0 +1,993 @@
+{
+  "uid": "banja-luka-city-overview",
+  "title": "CFI-AQM — Banja Luka City Overview",
+  "description": "Consolidated overview of current source observations across Borik, Centar and Paprikovac. Aggregations, EAQI and source-time trends are evidence-gated; source values retain their raw semantics.",
+  "tags": [
+    "cfi-aqm",
+    "viz-003",
+    "banja-luka"
+  ],
+  "timezone": "Europe/Sarajevo",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "time_options": [
+      "1h",
+      "6h",
+      "24h",
+      "7d",
+      "30d"
+    ],
+    "refresh_intervals": [
+      "5m",
+      "15m",
+      "30m"
+    ]
+  },
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "station",
+        "label": "Stations",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "cfi-aqm-sqlite"
+        },
+        "query": "SELECT station_label AS __text,station_id AS __value FROM measurement_contract GROUP BY station_label,station_id ORDER BY station_label",
+        "definition": "SELECT station_label AS __text,station_id AS __value FROM measurement_contract GROUP BY station_label,station_id ORDER BY station_label",
+        "multi": true,
+        "includeAll": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 20,
+      "title": "Mean air temperature",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "°C requested by the brief; NOT ASSESSED until source unit/window is confirmed."
+    },
+    {
+      "id": 21,
+      "title": "Mean relative humidity",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "% requested by the brief; NOT ASSESSED until source unit/window is confirmed."
+    },
+    {
+      "id": 22,
+      "title": "Mean wind speed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "m/s requested by the brief; NOT ASSESSED until source unit/window is confirmed."
+    },
+    {
+      "id": 23,
+      "title": "Representative wind direction",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "degrees/cardinal requested by the brief; NOT ASSESSED until source unit/window is confirmed."
+    },
+    {
+      "id": 24,
+      "title": "Mean pressure",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "unit not confirmed requested by the brief; NOT ASSESSED until source unit/window is confirmed."
+    },
+    {
+      "id": 25,
+      "title": "EAQI category",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Worst valid station category; presently NOT ASSESSED. This would be a CFI monitored-location aggregation, not an official city-wide AQI."
+    },
+    {
+      "id": 26,
+      "title": "Mean PM2.5",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
+    },
+    {
+      "id": 27,
+      "title": "Mean PM10",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
+    },
+    {
+      "id": 28,
+      "title": "Mean NO2",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
+    },
+    {
+      "id": 29,
+      "title": "Mean SO2",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
+    },
+    {
+      "id": 30,
+      "title": "Mean O3",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
+    },
+    {
+      "id": 31,
+      "title": "Stations with confirmed observations",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT COUNT(DISTINCT r.station_id) AS value\nFROM sample_revision r JOIN observation o USING(sample_id)\nJOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\nWHERE r.period='current' AND o.numeric_value IS NOT NULL AND mc.confirmation_status='CONFIRMED'\n  AND mc.measurement_unit IS NOT NULL AND mc.averaging_period IS NOT NULL AND r.source_time_utc IS NOT NULL",
+          "queryText": "SELECT COUNT(DISTINCT r.station_id) AS value\nFROM sample_revision r JOIN observation o USING(sample_id)\nJOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\nWHERE r.period='current' AND o.numeric_value IS NOT NULL AND mc.confirmation_status='CONFIRMED'\n  AND mc.measurement_unit IS NOT NULL AND mc.averaging_period IS NOT NULL AND r.source_time_utc IS NOT NULL",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Count of stations with a numeric current value, confirmed unit/window, and valid UTC source timestamp. It is not a city-mean contributor count; the per-parameter observed and contract counts are in the table below."
+    },
+    {
+      "id": 2,
+      "title": "Current atmospheric and pollutant observations — source values",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "One latest current source revision per station and field. Raw numeric values are not converted. Source observation age is NOT ASSESSED because timestamp timezone semantics are unconfirmed.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), ranked AS (\n SELECT r.station_id,r.period,r.source_time_raw,r.source_time_status,r.source_time_local_order,r.first_seen_utc,r.payload_digest,r.sample_id,\n        o.field,o.raw_value,o.numeric_value,mc.measurement_unit,mc.averaging_period,mc.confirmation_status,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n)\nSELECT s.station,s.station_id,COALESCE(q.field,'(no current values)') AS parameter,q.numeric_value AS raw_numeric_value,\n       CASE WHEN q.confirmation_status='CONFIRMED' AND q.measurement_unit IS NOT NULL AND q.averaging_period IS NOT NULL THEN q.measurement_unit ELSE 'unit/period unconfirmed' END AS unit_and_period,\n       COALESCE(q.confirmation_status,'NOT AVAILABLE') AS contract_status,q.source_time_raw AS source_observation_time_raw,\n       q.source_time_status,q.first_seen_utc AS cfi_first_seen_utc,\n       CASE WHEN q.source_time_status='timezone_unconfirmed' THEN 'NOT ASSESSED — source timezone unconfirmed' ELSE 'NOT ASSESSED' END AS observation_freshness,\n       q.payload_digest,q.sample_id\nFROM stations s LEFT JOIN ranked q ON q.station_id=s.station_id AND q.rn=1\nWHERE s.station_id IN (${station:sqlstring})\nORDER BY s.station, q.field",
+          "queryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), ranked AS (\n SELECT r.station_id,r.period,r.source_time_raw,r.source_time_status,r.source_time_local_order,r.first_seen_utc,r.payload_digest,r.sample_id,\n        o.field,o.raw_value,o.numeric_value,mc.measurement_unit,mc.averaging_period,mc.confirmation_status,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n)\nSELECT s.station,s.station_id,COALESCE(q.field,'(no current values)') AS parameter,q.numeric_value AS raw_numeric_value,\n       CASE WHEN q.confirmation_status='CONFIRMED' AND q.measurement_unit IS NOT NULL AND q.averaging_period IS NOT NULL THEN q.measurement_unit ELSE 'unit/period unconfirmed' END AS unit_and_period,\n       COALESCE(q.confirmation_status,'NOT AVAILABLE') AS contract_status,q.source_time_raw AS source_observation_time_raw,\n       q.source_time_status,q.first_seen_utc AS cfi_first_seen_utc,\n       CASE WHEN q.source_time_status='timezone_unconfirmed' THEN 'NOT ASSESSED — source timezone unconfirmed' ELSE 'NOT ASSESSED' END AS observation_freshness,\n       q.payload_digest,q.sample_id\nFROM stations s LEFT JOIN ranked q ON q.station_id=s.station_id AND q.rn=1\nWHERE s.station_id IN (${station:sqlstring})\nORDER BY s.station, q.field",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Station availability (endpoint/first-seen only)",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "First-seen time measures CFI receipt, not source-observation freshness.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), latest AS (\n SELECT station_id,MAX(first_seen_utc) AS latest_first_seen_utc,COUNT(DISTINCT sample_id) AS current_sample_revisions\n FROM sample_revision WHERE period='current' GROUP BY station_id\n)\nSELECT s.station,s.station_id,l.latest_first_seen_utc,\n       CASE WHEN l.latest_first_seen_utc IS NULL THEN 'NO CURRENT SAMPLE' ELSE 'endpoint data received; source age NOT ASSESSED' END AS status,\n       COALESCE(l.current_sample_revisions,0) AS current_sample_revisions\nFROM stations s LEFT JOIN latest l USING(station_id) ORDER BY s.station",
+          "queryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), latest AS (\n SELECT station_id,MAX(first_seen_utc) AS latest_first_seen_utc,COUNT(DISTINCT sample_id) AS current_sample_revisions\n FROM sample_revision WHERE period='current' GROUP BY station_id\n)\nSELECT s.station,s.station_id,l.latest_first_seen_utc,\n       CASE WHEN l.latest_first_seen_utc IS NULL THEN 'NO CURRENT SAMPLE' ELSE 'endpoint data received; source age NOT ASSESSED' END AS status,\n       COALESCE(l.current_sample_revisions,0) AS current_sample_revisions\nFROM stations s LEFT JOIN latest l USING(station_id) ORDER BY s.station",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Potential city aggregates — contract gate",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Observed station count is reported per parameter. It is not an aggregate count unless unit, period and timestamp comparability are confirmed.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH c AS (\n SELECT field,COUNT(*) AS station_contracts,\n        SUM(CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN 1 ELSE 0 END) AS confirmed_contracts\n FROM measurement_contract WHERE field IN ('temperature','humidity','wind_speed','wind_direction','pressure','PM2.5','PM10','NO2','SO2','O3') GROUP BY field\n), o AS (\n SELECT o.field,COUNT(DISTINCT r.station_id) AS observed_stations\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND o.numeric_value IS NOT NULL AND r.station_id IN ('bl-borik','bl-centar','bl-paprikovac') GROUP BY o.field\n)\nSELECT c.field AS parameter,c.station_contracts,c.confirmed_contracts,COALESCE(o.observed_stations,0) AS observed_stations,\n CASE WHEN c.station_contracts=3 AND c.confirmed_contracts=3 THEN 'eligible only after source timestamp/comparability checks' ELSE 'NOT ASSESSED — unit/averaging contract incomplete' END AS aggregate_status\nFROM c LEFT JOIN o USING(field) ORDER BY c.field",
+          "queryText": "WITH c AS (\n SELECT field,COUNT(*) AS station_contracts,\n        SUM(CASE WHEN confirmation_status='CONFIRMED' AND measurement_unit IS NOT NULL AND averaging_period IS NOT NULL THEN 1 ELSE 0 END) AS confirmed_contracts\n FROM measurement_contract WHERE field IN ('temperature','humidity','wind_speed','wind_direction','pressure','PM2.5','PM10','NO2','SO2','O3') GROUP BY field\n), o AS (\n SELECT o.field,COUNT(DISTINCT r.station_id) AS observed_stations\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.period='current' AND o.numeric_value IS NOT NULL AND r.station_id IN ('bl-borik','bl-centar','bl-paprikovac') GROUP BY o.field\n)\nSELECT c.field AS parameter,c.station_contracts,c.confirmed_contracts,COALESCE(o.observed_stations,0) AS observed_stations,\n CASE WHEN c.station_contracts=3 AND c.confirmed_contracts=3 THEN 'eligible only after source timestamp/comparability checks' ELSE 'NOT ASSESSED — unit/averaging contract incomplete' END AS aggregate_status\nFROM c LEFT JOIN o USING(field) ORDER BY c.field",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Dominant pollutant — NOT ASSESSED",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "No station has confirmed hourly pollutant units/windows, timestamp semantics, or station type; no dominant pollutant is inferred.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Historical source-observation trends",
+      "type": "text",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 22,
+        "w": 16,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nHistorical pollutant and meteorological trends require a validated source observation timestamp and averaging-window contract. This dashboard does not plot acquisition time as if it were observation time."
+      },
+      "description": "Time-series are withheld while source timezone and observation-window semantics are unconfirmed. Collector first-seen times are not substituted for source measurement times."
+    },
+    {
+      "id": 7,
+      "title": "Station comparison — source values and contract status",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 16,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Raw values are grouped by station for readability. Contract status is shown beside every requested field. Unit labels and observation freshness remain unconfirmed; values are not compared or converted.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station_base(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')),\nstations AS (SELECT * FROM station_base WHERE station_id IN (${station:sqlstring})), ranked AS (\n SELECT r.station_id,r.source_time_raw,r.first_seen_utc,r.source_time_status,r.sample_id,o.field,o.numeric_value,mc.confirmation_status,mc.measurement_unit,mc.averaging_period,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n), latest AS (SELECT * FROM ranked WHERE rn=1)\nSELECT s.station,s.station_id,\n MAX(CASE WHEN l.field='temperature' THEN l.numeric_value END) AS temperature_raw,\n MAX(CASE WHEN l.field='temperature' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS temperature_contract,\n MAX(CASE WHEN l.field='humidity' THEN l.numeric_value END) AS humidity_raw,\n MAX(CASE WHEN l.field='humidity' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS humidity_contract,\n MAX(CASE WHEN l.field='wind_speed' THEN l.numeric_value END) AS wind_speed_raw,\n MAX(CASE WHEN l.field='wind_speed' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS wind_speed_contract,\n MAX(CASE WHEN l.field='wind_direction' THEN l.numeric_value END) AS wind_direction_raw,\n MAX(CASE WHEN l.field='wind_direction' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS wind_direction_contract,\n MAX(CASE WHEN l.field='PM2.5' THEN l.numeric_value END) AS pm25_raw,\n MAX(CASE WHEN l.field='PM2.5' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS pm25_contract,\n MAX(CASE WHEN l.field='PM10' THEN l.numeric_value END) AS pm10_raw,\n MAX(CASE WHEN l.field='PM10' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS pm10_contract,\n MAX(l.first_seen_utc) AS latest_cfi_first_seen_utc,\n 'NOT ASSESSED — source timezone unconfirmed' AS observation_freshness\nFROM stations s LEFT JOIN latest l ON l.station_id=s.station_id\nGROUP BY s.station_id,s.station ORDER BY s.station",
+          "queryText": "WITH station_base(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')),\nstations AS (SELECT * FROM station_base WHERE station_id IN (${station:sqlstring})), ranked AS (\n SELECT r.station_id,r.source_time_raw,r.first_seen_utc,r.source_time_status,r.sample_id,o.field,o.numeric_value,mc.confirmation_status,mc.measurement_unit,mc.averaging_period,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n), latest AS (SELECT * FROM ranked WHERE rn=1)\nSELECT s.station,s.station_id,\n MAX(CASE WHEN l.field='temperature' THEN l.numeric_value END) AS temperature_raw,\n MAX(CASE WHEN l.field='temperature' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS temperature_contract,\n MAX(CASE WHEN l.field='humidity' THEN l.numeric_value END) AS humidity_raw,\n MAX(CASE WHEN l.field='humidity' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS humidity_contract,\n MAX(CASE WHEN l.field='wind_speed' THEN l.numeric_value END) AS wind_speed_raw,\n MAX(CASE WHEN l.field='wind_speed' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS wind_speed_contract,\n MAX(CASE WHEN l.field='wind_direction' THEN l.numeric_value END) AS wind_direction_raw,\n MAX(CASE WHEN l.field='wind_direction' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS wind_direction_contract,\n MAX(CASE WHEN l.field='PM2.5' THEN l.numeric_value END) AS pm25_raw,\n MAX(CASE WHEN l.field='PM2.5' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS pm25_contract,\n MAX(CASE WHEN l.field='PM10' THEN l.numeric_value END) AS pm10_raw,\n MAX(CASE WHEN l.field='PM10' THEN COALESCE(l.confirmation_status,'NOT AVAILABLE') END) AS pm10_contract,\n MAX(l.first_seen_utc) AS latest_cfi_first_seen_utc,\n 'NOT ASSESSED — source timezone unconfirmed' AS observation_freshness\nFROM stations s LEFT JOIN latest l ON l.station_id=s.station_id\nGROUP BY s.station_id,s.station ORDER BY s.station",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Wind direction",
+      "type": "text",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nA compass pointer or wind rose would imply confirmed degrees and a known meteorological convention. The available wind direction contract is unconfirmed."
+      },
+      "description": "No compass pointer is rendered until direction units and the from/to convention are confirmed."
+    },
+    {
+      "id": 9,
+      "title": "Data-quality notes",
+      "type": "text",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "- Mean fields and EAQI remain **NOT ASSESSED** until contracts, source intervals, and timestamps meet documented criteria.\n- Station IDs: `bl-borik`, `bl-centar`, `bl-paprikovac`.\n- This dashboard is a CFI view of three monitored locations, not a population-weighted or official city-wide estimate.\n- Original evidence and the read-only analytics datasource are unchanged."
+      },
+      "description": ""
+    },
+    {
+      "id": 1,
+      "title": "Assessment gate — current evidence contracts",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Temperature, humidity, wind, pressure, pollutants and source windows are not confirmed by the machine-readable contract register.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
+          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,7 @@ AWC's published OpenAPI schema identifies the JSON `altim` field as an altimeter
 
 - `grafana/dashboards/banja-luka-meteorological-reference.json`: provisioned dashboard, UID `banja-luka-meteorological-reference`.
 - `grafana/provisioning/datasources/cfi-aqm-metar.yaml`: dedicated read-only SQLite datasource.
-- `src/cfi_aqm_sources/metar_analytics.py`: snapshot and sanitized publication logic.
+- `src/metar_analytics.py`: standalone standard-library snapshot and sanitized publication logic. It is deliberately outside `cfi_aqm_sources`, whose package initializer imports the unrelated acquisition adapters.
 - `deploy/sync_metar_analytics.py`: command-line publication runner.
 
 Dashboard default is the last 24 hours, UTC, with 5 minute refresh. Latest-value cards explicitly operate independently of dashboard time range; historical panels filter by source observation epoch. Repeated fetches are represented in acquisition counts only. Report revisions remain separately counted.

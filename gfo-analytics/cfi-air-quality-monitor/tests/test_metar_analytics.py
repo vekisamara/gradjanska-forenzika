@@ -14,7 +14,7 @@ from pathlib import Path
 
 from src.cfi_aqm_sources.adapter import AcquisitionPlan, SourceResponse
 from src.cfi_aqm_sources.metar import DEFAULT_FIELDS, SOURCE_ID, MetarAdapter, MetarRequestGate
-from src.cfi_aqm_sources.metar_analytics import KNOT_TO_MPS, publish_metar_analytics
+from src.metar_analytics import KNOT_TO_MPS, publish_metar_analytics
 from src.cfi_aqm_sources.reference_store import ReferenceStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,10 +111,14 @@ class MetarAnalyticsTests(unittest.TestCase):
 
     def test_deployed_runner_layout_imports_without_pythonpath(self):
         self.publish_fixture()
+        for line in (ROOT / "deploy/met004-payload.sha256").read_text().splitlines():
+            digest, relative = line.split(maxsplit=1)
+            actual = hashlib.sha256((ROOT / relative.strip()).read_bytes()).hexdigest()
+            self.assertEqual(actual, digest, relative)
         install = self.root / "install"
         install.mkdir()
         shutil.copy2(ROOT / "deploy/sync_metar_analytics.py", install / "sync_metar_analytics.py")
-        shutil.copytree(ROOT / "src", install / "src")
+        shutil.copy2(ROOT / "src/metar_analytics.py", install / "metar_analytics.py")
         env = os.environ.copy()
         env.pop("PYTHONPATH", None)
         target = self.root / "analytics.sqlite3"
@@ -124,6 +128,8 @@ class MetarAnalyticsTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn('"status": "PASS"', run.stdout)
         self.assertTrue(target.is_file())
+        self.assertFalse((install / "cfi_aqm_sources").exists())
+        self.assertFalse((install / "src").exists())
 
     def test_dashboard_json_and_sql_queries_run_against_synthetic_publication(self):
         self.publish_fixture()

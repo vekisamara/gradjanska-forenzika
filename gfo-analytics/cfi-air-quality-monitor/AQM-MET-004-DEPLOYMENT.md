@@ -1,69 +1,139 @@
-# AQM-MET-004 deployment and rollback
+# AQM-MET-004-FIX01 deployment recovery
 
-Status: proposed, pinned-payload owner execution only. No MET-004 files or units have been installed on `dva`; no live API request is part of this deployment. Keep the active MET-003 LQBK trial and its two timers untouched.
+Status: owner-executed procedure only. The failed initial MET-004 publication is recoverable without reinstalling the systemd units or touching the active MET-003 trial. No command below has been run on `dva` by development.
 
-## Preflight and access layout
+## Failure and recovery scope
 
-Confirm the existing `cfi-meteo` account and Grafana group. Confirm the already installed SQLite plugin version remains the accepted `frser-sqlite-datasource` 4.1.3 and Grafana provisioning roots match the paths below. Do not edit source evidence, RAW, request-gate state, MET-003 configuration or timer files.
+The first payload imported `cfi_aqm_sources.metar_analytics`; Python executed `cfi_aqm_sources/__init__.py`, which imports unrelated adapter modules absent from the deployment. FIX01 removes that dependency: the publisher is a standalone standard-library module, installed beside its CLI. The resumed install replaces only those two isolated application files, removes the incomplete package stub, runs the already installed oneshot with the existing sandbox, validates read-only Grafana access, installs the datasource/dashboard, checks Grafana APIs, and enables the previously disabled analytics timer last.
 
-Confirm `/opt/cfi-aqm-metar-analytics` does not already exist; this isolated directory is new and is the only application directory added by this procedure.
+Existing unit files and their systemd hardening are not replaced. The procedure verifies them against the pinned files before use. The production source DB, RAW archive, request gate, MET-003 collector files/timers, municipal services and existing Grafana dashboards are not changed.
 
-The proposed analytics directory is `/var/lib/cfi-aqm-meteo-analytics`, owner `cfi-meteo`, group `grafana`, mode `2750`. The setgid directory makes the publisher's new file group `grafana`; file mode is `0640`. Grafana therefore reads only the published file. The publisher writes staging files under `.staging/`, mode `0700`, so Grafana cannot read a candidate snapshot before atomic publication. The directory does not link into `/var/lib/cfi-aqm-meteo`. The publisher runs as the existing `cfi-meteo` identity, opens `reference.sqlite3` read-only, and has write access only to the new analytics directory. Provision datasource UID `cfi-aqm-metar-sqlite` with `mode=ro` and `query_only(1)`.
+## Consolidated owner command
 
-## Pinned install
-
-The deployment payload is pinned to commit `19ff3a9116bd439f93841ff5abf0f1bb0eb2c020`. The exact payload checksum manifest must pass before copying. The command backs up only the dashboard, datasource, new analytics target if present, and new unit files. It does not back up, replace or stop the MET-003 trial files or timers.
+The following command uses the existing staging checkout path reported by the owner. The payload commit is filled in after FIX01 is pushed. Set `GRAFANA_URL` to the already configured local Grafana endpoint if it is not reachable at loopback. The read-only Grafana service-account token is entered without echo and is used only for provisioning API verification.
 
 ```sh
 set -euo pipefail
-COMMIT_SHA='19ff3a9116bd439f93841ff5abf0f1bb0eb2c020'
-WORK=$(mktemp -d /tmp/cfi-aqm-met004.XXXXXX)
-git clone --no-checkout https://github.com/vekisamara/gradjanska-forenzika.git "$WORK/repo"
-git -C "$WORK/repo" fetch --depth 1 origin "$COMMIT_SHA"
-git -C "$WORK/repo" checkout --detach "$COMMIT_SHA"
-test "$(git -C "$WORK/repo" rev-parse HEAD)" = "$COMMIT_SHA"
-cd "$WORK/repo/gfo-analytics/cfi-air-quality-monitor"
+COMMIT_SHA='FIX01_COMMIT_SHA'
+REPO='/root/cfi-aqm-met004.XWVJQL/repo'
+GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3000}"
+BACKUP="/var/backups/cfi-aqm-met-004/fix01-$(date -u +%Y%m%dT%H%M%SZ)"
+
+# Confirm the MET-003 timers are active before work and preserve this state.
+systemctl is-active --quiet cfi-aqm-metar-collect.timer
+systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
+
+git -C "$REPO" fetch --depth 1 origin "$COMMIT_SHA"
+git -C "$REPO" checkout --detach "$COMMIT_SHA"
+test "$(git -C "$REPO" rev-parse HEAD)" = "$COMMIT_SHA"
+cd "$REPO/gfo-analytics/cfi-air-quality-monitor"
 sha256sum -c deploy/met004-payload.sha256
-BACKUP="/var/backups/cfi-aqm-met-004/$(date -u +%Y%m%dT%H%M%SZ)"
-sudo install -d -m 0700 "$BACKUP"
-sudo sh -c 'for f in /etc/grafana/provisioning/datasources/cfi-aqm-metar.yaml /etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json /etc/systemd/system/cfi-aqm-metar-analytics-sync.service /etc/systemd/system/cfi-aqm-metar-analytics-sync.timer /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3; do if test -e "$f"; then mkdir -p "$1/$(dirname "$f")"; cp -a "$f" "$1/$f"; fi; done' sh "$BACKUP"
-sudo install -d -o cfi-meteo -g grafana -m 2750 /var/lib/cfi-aqm-meteo-analytics
-sudo install -d -o root -g root -m 0755 /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources
-sudo install -D -o root -g root -m 0755 deploy/sync_metar_analytics.py /opt/cfi-aqm-metar-analytics/sync_metar_analytics.py
-sudo install -D -o root -g root -m 0644 src/cfi_aqm_sources/metar_analytics.py /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/metar_analytics.py
-sudo install -D -o root -g root -m 0644 src/cfi_aqm_sources/__init__.py /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/__init__.py
-sudo install -D -o root -g root -m 0644 deploy/cfi-aqm-metar-analytics-sync.service.proposed /etc/systemd/system/cfi-aqm-metar-analytics-sync.service
-sudo install -D -o root -g root -m 0644 deploy/cfi-aqm-metar-analytics-sync.timer.proposed /etc/systemd/system/cfi-aqm-metar-analytics-sync.timer
-sudo install -D -o root -g root -m 0644 grafana/provisioning/datasources/cfi-aqm-metar.yaml /etc/grafana/provisioning/datasources/cfi-aqm-metar.yaml
-sudo install -D -o root -g root -m 0644 grafana/dashboards/banja-luka-meteorological-reference.json /etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json
-sudo systemd-analyze verify /etc/systemd/system/cfi-aqm-metar-analytics-sync.service /etc/systemd/system/cfi-aqm-metar-analytics-sync.timer
-sudo systemctl daemon-reload
-sudo systemctl start cfi-aqm-metar-analytics-sync.service
-sudo systemctl enable --now cfi-aqm-metar-analytics-sync.timer
-sudo systemctl restart grafana-server
+
+# Save the partially installed isolated publisher, then replace only its two files.
+install -d -m 0700 "$BACKUP"
+if test -d /opt/cfi-aqm-metar-analytics; then cp -a /opt/cfi-aqm-metar-analytics "$BACKUP/"; fi
+for f in /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3 /etc/grafana/provisioning/datasources/cfi-aqm-metar.yaml /etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json; do
+    if test -e "$f"; then mkdir -p "$BACKUP/files/$(dirname "${f#/}")"; cp -a "$f" "$BACKUP/files/${f#/}"; fi
+done
+install -o root -g root -m 0755 deploy/sync_metar_analytics.py /opt/cfi-aqm-metar-analytics/sync_metar_analytics.py
+install -o root -g root -m 0644 src/metar_analytics.py /opt/cfi-aqm-metar-analytics/metar_analytics.py
+rm -f -- /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/metar_analytics.py /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/__init__.py
+rmdir --ignore-fail-on-non-empty /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources /opt/cfi-aqm-metar-analytics/src
+
+# Verify the installed units are byte-identical to this payload and valid.
+cmp -s deploy/cfi-aqm-metar-analytics-sync.service.proposed /etc/systemd/system/cfi-aqm-metar-analytics-sync.service
+cmp -s deploy/cfi-aqm-metar-analytics-sync.timer.proposed /etc/systemd/system/cfi-aqm-metar-analytics-sync.timer
+systemd-analyze verify /etc/systemd/system/cfi-aqm-metar-analytics-sync.service /etc/systemd/system/cfi-aqm-metar-analytics-sync.timer
+
+# Timer remains disabled here. Run one publication through the existing sandbox.
+systemctl start cfi-aqm-metar-analytics-sync.service
+test "$(systemctl show -p Result --value cfi-aqm-metar-analytics-sync.service)" = success
+python3 - <<'PY'
+import sqlite3
+p='/var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3'
+c=sqlite3.connect(f'file:{p}?mode=ro', uri=True)
+assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+assert c.execute('SELECT count(*) FROM metar_observation').fetchone()[0] >= 0
+c.close()
+PY
+test "$(stat -c '%U:%G:%a' /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3)" = 'cfi-meteo:grafana:640'
+test "$(stat -c '%U:%a' /var/lib/cfi-aqm-meteo-analytics/.staging)" = 'cfi-meteo:700'
+
+# Verify the Grafana identity has read-only access to publication and no access to evidence storage.
+sudo -u grafana /usr/bin/python3 - <<'PY'
+import sqlite3
+p='/var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3'
+c=sqlite3.connect(f'file:{p}?mode=ro', uri=True)
+c.execute('PRAGMA query_only=ON')
+assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+try:
+    c.execute("CREATE TABLE cfi_aqm_write_probe(x)")
+except sqlite3.OperationalError:
+    pass
+else:
+    raise SystemExit('Grafana identity unexpectedly has write access')
+c.close()
+PY
+sudo -u grafana test ! -r /var/lib/cfi-aqm-meteo/reference.sqlite3
+sudo -u grafana test ! -x /var/lib/cfi-aqm-meteo/raw
+
+# Provision only the new datasource/dashboard, then verify the authenticated API.
+install -D -o root -g root -m 0644 grafana/provisioning/datasources/cfi-aqm-metar.yaml /etc/grafana/provisioning/datasources/cfi-aqm-metar.yaml
+install -D -o root -g root -m 0644 grafana/dashboards/banja-luka-meteorological-reference.json /etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json
+systemctl restart grafana-server
+systemctl is-active --quiet grafana-server
+read -r -s -p 'Grafana read-only API token: ' GRAFANA_API_TOKEN
+printf '\n'
+export GRAFANA_API_TOKEN GRAFANA_URL
+python3 - <<'PY'
+import json, os, urllib.request
+base=os.environ['GRAFANA_URL'].rstrip('/')
+token=os.environ['GRAFANA_API_TOKEN']
+def get(path):
+    req=urllib.request.Request(base+path, headers={'Authorization':'Bearer '+token})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
+ds=get('/api/datasources/uid/cfi-aqm-metar-sqlite')
+assert ds.get('uid') == 'cfi-aqm-metar-sqlite'
+assert ds.get('jsonData',{}).get('path') == 'file:/var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3?mode=ro&_pragma=query_only(1)'
+dash=get('/api/dashboards/uid/banja-luka-meteorological-reference')
+assert dash.get('dashboard',{}).get('uid') == 'banja-luka-meteorological-reference'
+print('Grafana datasource and dashboard API checks: PASS')
+PY
+unset GRAFANA_API_TOKEN
+
+# Enable periodic publication only after all checks passed; verify MET-003 remains active.
+systemctl enable --now cfi-aqm-metar-analytics-sync.timer
+systemctl is-active --quiet cfi-aqm-metar-analytics-sync.timer
+systemctl is-active --quiet cfi-aqm-metar-collect.timer
+systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
+systemctl --no-pager --full status cfi-aqm-metar-analytics-sync.timer cfi-aqm-metar-collect.timer cfi-aqm-metar-trial-expire.timer
 ```
 
-The publisher is installed in its own `/opt/cfi-aqm-metar-analytics` directory so it cannot replace or alter any file used by the active MET-003 runner. The one-shot publisher must report `"status":"PASS"`; verify the target owner/group/mode and run `sqlite3 /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3 'PRAGMA integrity_check;'` before relying on the dashboard. Verify Grafana can read the target while `cfi-meteo` and Grafana cannot traverse each other's private data paths beyond this publication boundary. Confirm the active MET-003 collection and expiry timers are still in their pre-deployment state.
+This resumes the partial installation; it does not recreate accounts, units or the source store. It keeps the existing backup `/var/backups/cfi-aqm-met-004/20261231T181355Z` intact and creates a separate FIX01 backup of the failed isolated application directory.
 
 ## Rollback
 
-Use the exact backup directory retained by the owner shell. This rollback only disables the new analytics timer, restores its prior target/configuration files when backups exist, or removes only files created by this deployment. It does not touch source evidence or the MET-003 timers.
+If FIX01 publication or Grafana validation fails before enabling the timer, leave the analytics timer disabled. Restore the failed app directory from the `fix01-*` backup if needed. The MET-003 timers remain untouched.
+
+After successful activation, rollback is limited to the new MET-004 components: disable/stop `cfi-aqm-metar-analytics-sync.timer` and its service, restore/remove the new datasource and dashboard files based on a separate backup, restore the prior analytics file if one existed, restore the isolated publisher directory from the FIX01 backup, then restart Grafana. Do not remove `/var/lib/cfi-aqm-meteo`, its RAW archive, request gate, or any MET-003 timer/service. Keep the original and FIX01 backups until verification is complete.
+
+## FIX01 rollback to the pre-correction partial state
+
+If the corrected publisher needs to be backed out, use the printed `BACKUP` path from that run. This returns the isolated app directory to the failed-but-preserved state and restores/removes only the analytics DB and new Grafana files touched by the command. Keep the analytics timer disabled and leave all MET-003 services/timers alone.
 
 ```sh
-sudo systemctl disable --now cfi-aqm-metar-analytics-sync.timer
-sudo systemctl stop cfi-aqm-metar-analytics-sync.service || true
-BACKUP='/var/backups/cfi-aqm-met-004/UTC_BACKUP_ID'
-for f in /etc/grafana/provisioning/datasources/cfi-aqm-metar.yaml /etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json /etc/systemd/system/cfi-aqm-metar-analytics-sync.service /etc/systemd/system/cfi-aqm-metar-analytics-sync.timer /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3; do
-  if sudo test -e "$BACKUP/$f"; then
-    sudo install -D -o "$(sudo stat -c %U "$BACKUP/$f")" -g "$(sudo stat -c %G "$BACKUP/$f")" -m "$(sudo stat -c %a "$BACKUP/$f")" "$BACKUP/$f" "$f"
-  else
-    sudo rm -f -- "$f"
-  fi
+set -euo pipefail
+BACKUP='/var/backups/cfi-aqm-met-004/fix01-UTC_TIMESTAMP'
+systemctl disable --now cfi-aqm-metar-analytics-sync.timer 2>/dev/null || true
+systemctl stop cfi-aqm-metar-analytics-sync.service 2>/dev/null || true
+for f in /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3 /etc/grafana/provisioning/datasources/cfi-aqm-metar.yaml /etc/grafana/provisioned-dashboards/cfi-aqm/banja-luka-meteorological-reference.json; do
+    saved="$BACKUP/files/${f#/}"
+    if test -e "$saved"; then cp -a "$saved" "$f"; else rm -f -- "$f"; fi
 done
-sudo systemctl daemon-reload
-sudo systemctl restart grafana-server
-sudo rm -f -- /opt/cfi-aqm-metar-analytics/sync_metar_analytics.py /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/metar_analytics.py /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/__init__.py
-sudo rmdir /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources /opt/cfi-aqm-metar-analytics/src /opt/cfi-aqm-metar-analytics
+rm -rf -- /opt/cfi-aqm-metar-analytics
+if test -d "$BACKUP/cfi-aqm-metar-analytics"; then cp -a "$BACKUP/cfi-aqm-metar-analytics" /opt/; fi
+systemctl restart grafana-server
+systemctl is-active --quiet cfi-aqm-metar-collect.timer
+systemctl is-active --quiet cfi-aqm-metar-trial-expire.timer
 ```
-
-Keep the backup until post-rollback provisioning and existing MET-003 timer state are verified. Do not remove the analytics directory or any METAR evidence as part of rollback.

@@ -8,12 +8,9 @@ import sys
 from pathlib import Path
 
 script_path = Path(__file__).resolve()
-PROJECT_SRC = script_path.parent / "src"
-if not PROJECT_SRC.is_dir():  # direct /opt/cfi-aqm-metar-reference installation layout
-    PROJECT_SRC = script_path.parent.parent / "src"
-sys.path.insert(0, str(PROJECT_SRC))
+sys.path.insert(0, str(script_path.parent))
 
-from cfi_aqm_sources.metar_analytics import publish_metar_analytics  # noqa: E402
+from metar_analytics import publish_metar_analytics  # noqa: E402
 
 
 def main() -> int:

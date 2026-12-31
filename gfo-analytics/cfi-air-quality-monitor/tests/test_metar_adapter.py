@@ -79,6 +79,7 @@ class MetarAdapterTests(unittest.TestCase):
         self.assertEqual(first.temperature_c, 9)
         self.assertEqual(first.dewpoint_c, 3)
         self.assertEqual(first.wind_speed_knots, 5)
+        self.assertIsNone(first.wind_gust_knots)
         self.assertEqual(first.wind_direction_deg_from_true_north, 170)
         self.assertEqual(first.altimeter_setting_unit, "hPa")
         self.assertAlmostEqual(first.relative_humidity_percent,

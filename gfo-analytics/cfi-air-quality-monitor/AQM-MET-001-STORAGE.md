@@ -4,12 +4,12 @@
 
 Use a dedicated reference root (proposed: `/var/lib/cfi-aqm-meteo/`) and database (`reference.sqlite3`) under a future separately reviewed service identity. Do not place any reference rows in the municipal evidence DB, municipal RAW tree, or municipal analytics snapshot. This phase does not create production paths or services.
 
-For each successful HTTP response:
+For each HTTP response:
 
-1. Retain exact response bytes in a content-addressed `raw/<sha256[0:2]>/<sha256>.json` tree.
-2. Publish via the existing PurpleAir atomic RAW helper, then re-hash the published file.
-3. Append request/response provenance: source ID, adapter version, acquisition UUID, request URL/parameters (never secrets), request/completion UTC, status, content type, byte count, response SHA-256, and relative RAW path.
-4. Preserve failed HTTP response bodies separately when non-empty, with status/error/backoff metadata; do not parse them as observations.
+1. Write and fsync a private pending journal with exact response bytes and request/response metadata.
+2. Retain exact response bytes in a content-addressed `raw/<sha256[0:2]>/<sha256>.json` tree using the existing atomic RAW helper, then re-hash the published file.
+3. Insert request/response provenance and parsed report revisions in one FULL-synchronous SQLite transaction. Provenance includes source ID, adapter version, acquisition UUID, request URL/parameters (never secrets), request/completion UTC, status, content type, byte count, response SHA-256, and relative RAW path.
+4. Remove the pending journal only after the SQLite commit. On startup, hash-check and replay pending exact bytes before making a new request. Failed HTTP response bodies are preserved with status/error/backoff metadata and are not parsed as observations.
 
 The PurpleAir branch's `SourceResponse`, `SourceAdapter`, `write_raw_blob`, and provenance design are reused. METAR has no API key or paid point ledger. Its own SQLite request gate enforces a minimum interval and a conservative daily cap (prototype default: one request per 15 minutes, 96 per UTC day), with 429/Retry-After backoff. The official AWC published ceiling is 100 requests/minute; the prototype remains far below it and asks for one station and two recent hours per call. There is no automatic high-volume history backfill.
 

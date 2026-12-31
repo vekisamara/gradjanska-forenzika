@@ -1,0 +1,8 @@
+{
+  "live_enabled": false,
+  "station_id": "LQBK",
+  "interval_seconds": 900,
+  "max_calls_per_utc_day": 96,
+  "history_hours": 2,
+  "root": "/var/lib/cfi-aqm-meteo"
+}

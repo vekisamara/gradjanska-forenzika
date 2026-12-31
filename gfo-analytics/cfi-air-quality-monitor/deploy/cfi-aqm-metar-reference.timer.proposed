@@ -1,0 +1,12 @@
+[Unit]
+Description=Run isolated LQBK METAR reference acquisition every 15 minutes (proposal)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+AccuracySec=1min
+Persistent=true
+Unit=cfi-aqm-metar-reference.service
+
+[Install]
+WantedBy=timers.target

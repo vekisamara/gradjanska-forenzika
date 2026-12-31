@@ -41,6 +41,7 @@ class MetarObservation:
     dewpoint_c: float | None
     relative_humidity_percent: float | None
     wind_speed_knots: float | None
+    wind_gust_knots: float | None
     wind_direction_raw: object
     wind_direction_deg_from_true_north: float | None
     altimeter_setting_raw: float | None
@@ -268,7 +269,7 @@ class MetarAdapter:
                 self.source_id, station.upper(), stamp[0], stamp[1],
                 item.get("reportTime") if isinstance(item.get("reportTime"), str) else None,
                 item.get("receiptTime") if isinstance(item.get("receiptTime"), str) else None,
-                raw, digest, temp, dew, rh, _number(item.get("wspd")), item.get("wdir"),
+                raw, digest, temp, dew, rh, _number(item.get("wspd")), _number(item.get("wgst")), item.get("wdir"),
                 _number(item.get("wdir")),
                 _number(item.get("altim")), _pressure_unit(raw), _number(item.get("lat")),
                 _number(item.get("lon")), _number(item.get("elev")), tuple(flags)))

@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""One-shot LQBK METAR acceptance runner; live access requires explicit config."""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+PROJECT_SRC = Path(__file__).resolve().parents[1] / "src"
+if str(PROJECT_SRC) not in sys.path:
+    sys.path.insert(0, str(PROJECT_SRC))
+
+from cfi_aqm_sources.adapter import AcquisitionPlan, SourceError
+from cfi_aqm_sources.metar import DEFAULT_FIELDS, MetarAdapter, MetarRequestGate
+from cfi_aqm_sources.reference_store import ReferenceStore
+
+
+def load_config(path: Path) -> dict[str, object]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("configuration must be a JSON object")
+    if raw.get("station_id") != "LQBK":
+        raise ValueError("acceptance runner is restricted to station LQBK")
+    interval = int(raw.get("interval_seconds", 900))
+    daily = int(raw.get("max_calls_per_utc_day", 96))
+    hours = float(raw.get("history_hours", 2))
+    if interval < 900 or daily > 96 or daily < 1 or not 0 < hours <= 2:
+        raise ValueError("trial limits must be >=15-minute interval, <=96 calls/day and <=2 history hours")
+    if not isinstance(raw.get("live_enabled"), bool):
+        raise ValueError("live_enabled must be an explicit boolean")
+    root = Path(str(raw.get("root", "/var/lib/cfi-aqm-meteo")))
+    if not root.is_absolute():
+        raise ValueError("reference root must be an absolute path")
+    return {"live_enabled": raw["live_enabled"], "station_id": "LQBK", "interval_seconds": interval,
+            "max_calls_per_utc_day": daily, "history_hours": hours, "root": root}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--verify", action="store_true", help="verify only; never contact the API")
+    args = parser.parse_args(argv)
+    try:
+        config = load_config(args.config)
+        store = ReferenceStore(config["root"])
+        if args.verify:
+            verification = store.verify()
+            print(json.dumps(verification, sort_keys=True))
+            return 0 if verification["status"] == "PASS" else 2
+        if not config["live_enabled"]:
+            raise SourceError("live acquisition is disabled in configuration")
+        gate = MetarRequestGate(store.root / "request-gate.sqlite3",
+                                interval_seconds=config["interval_seconds"],
+                                max_calls_per_day=config["max_calls_per_utc_day"])
+        adapter = MetarAdapter(gate, live_authorized=config["live_enabled"], hours=config["history_hours"])
+        plan = AcquisitionPlan(adapter.source_id, config["interval_seconds"], config["max_calls_per_utc_day"],
+                               400, 400, ("LQBK",), DEFAULT_FIELDS)
+        recovered = store.recover_pending(adapter, plan)
+        response = adapter.fetch(plan)
+        observations = ()
+        parse_failure = None
+        if response.http_status == 200:
+            try:
+                observations = adapter.parse(response)
+            except SourceError as exc:
+                parse_failure = exc
+        store.record(response, plan, observations,
+                     validation_status="parse_error" if parse_failure else None)
+        report = {"acquisition_id": response.acquisition_id, "http_status": response.http_status,
+                  "observation_count": len(observations), "completed_at_utc": response.completed_at_utc,
+                  "recovered_pending_acquisitions": recovered}
+        print(json.dumps(report, sort_keys=True))
+        if parse_failure:
+            raise parse_failure
+        if response.http_status != 200:
+            return 3
+        verification = store.verify()
+        print(json.dumps(verification, sort_keys=True))
+        return 0 if verification["status"] == "PASS" else 4
+    except (OSError, ValueError, json.JSONDecodeError, SourceError) as exc:
+        print(f"metar-reference: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

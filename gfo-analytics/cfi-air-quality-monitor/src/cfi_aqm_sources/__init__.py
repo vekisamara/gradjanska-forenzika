@@ -3,6 +3,7 @@
 from .adapter import AcquisitionPlan, SourceAdapter, SourceError, SourceResponse
 from .metar import MetarAdapter, MetarObservation, MetarRequestGate, archive_response
 from .purpleair import BudgetLedger, Observation, PurpleAirAdapter, SensorRecord
+from .reference_store import ReferenceStore
 
 __all__ = [
     "AcquisitionPlan",
@@ -12,6 +13,7 @@ __all__ = [
     "MetarRequestGate",
     "Observation",
     "PurpleAirAdapter",
+    "ReferenceStore",
     "SensorRecord",
     "SourceAdapter",
     "SourceError",

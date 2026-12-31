@@ -1,0 +1,7 @@
+dc981d75daaf6194598b3b64b1cca0a2f8c0f1e0150c6495f5d22d97f5e70e5f  gfo-analytics/cfi-air-quality-monitor/MCV-002-ASSESSMENT-MATRIX.csv
+7706d60c8975844b2f46ce34a655fd4e3c2ae2412d5561f084563ab376989809  gfo-analytics/cfi-air-quality-monitor/MCV-002-BASELINE-v0.1.md
+a46fe72448bbe36a008e71ebf4d1a6869d2c37a53cfc4030c1a1919ba19927fe  gfo-analytics/cfi-air-quality-monitor/MCV-002-FINDINGS.md
+e31ff14e906d0ae12797826bf92cb3259be1bb6d3ae64b253b57cfb3b05fc03e  gfo-analytics/cfi-air-quality-monitor/MCV-002-OPERATOR-QUESTIONS.md
+33cca47005bcf24c213543e30b65080ff00157b9ffa3c746bff591fe00159eed  gfo-analytics/cfi-air-quality-monitor/deploy/mcv001_timestamp_audit.py
+b1edf03bd29d3fe9290dd9b760ec92068dd8916d6ec38823242e4699e95e4a0d  gfo-analytics/cfi-air-quality-monitor/deploy/mcv002_data_quality_audit.py
+d5287764a89d9bdfe60174f38e934297d8a65b66f2c6c40839cf88b53b96c3b1  gfo-analytics/cfi-air-quality-monitor/tests/test_mcv002.py

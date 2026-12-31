@@ -20,6 +20,7 @@ from src.cfi_aqm_sources.reference_store import ReferenceStore
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures/metar/lqbk.synthetic.json"
+PRODUCTION_FIXTURE = ROOT / "fixtures/metar/lqbk.production-2026-12-31T1830Z.json"
 PLAN = AcquisitionPlan(SOURCE_ID, 900, 96, 400, 400, ("LQBK",), DEFAULT_FIELDS)
 
 
@@ -151,7 +152,7 @@ class MetarAnalyticsTests(unittest.TestCase):
             if expected_token:
                 self.assertIn(expected_token, report)
 
-        assert_latest("VARIABLE", "VRB02KT")
+        assert_latest(-1.0, "VRB02KT")
 
         template = json.loads(self.body)[0]
         def add_report(acq_id, epoch, raw, wind_direction, wind_speed):
@@ -165,13 +166,42 @@ class MetarAnalyticsTests(unittest.TestCase):
             return assert_latest
 
         add_report("aq-numeric", 1798686000, "METAR LQBK 310300Z 26005KT CAVOK 09/03 Q1013", 260, 5)
-        assert_latest("260°", "26005KT")
+        assert_latest(260.0, "26005KT")
         add_report("aq-calm", 1798686900, "METAR LQBK 310315Z 00000KT CAVOK 09/03 Q1013", 0, 0)
-        assert_latest("CALM", "00000KT")
+        assert_latest(-2.0, "00000KT")
         add_report("aq-unreported", 1798687800, "METAR LQBK 310330Z CAVOK 09/03 Q1013", None, None)
-        assert_latest("NOT_REPORTED", "310330Z")
+        assert_latest(-3.0, "310330Z")
         add_report("aq-undecoded", 1798688700, "METAR LQBK 310345Z 18005KT CAVOK 09/03 Q1013", None, 5)
-        assert_latest("DIRECTION UNDECODED", "18005KT")
+        assert_latest(-4.0, "18005KT")
+
+    def test_supplied_production_metar_direction_and_missing_gust_render_contract(self):
+        response = self.response("aq-production-fixture", PRODUCTION_FIXTURE.read_bytes())
+        reports = self.adapter.parse(response)
+        self.assertEqual(len(reports), 1)
+        self.assertEqual(reports[0].source_time_raw, 1798741800)
+        self.assertEqual(reports[0].wind_direction_deg_from_true_north, 180)
+        self.assertIsNone(reports[0].wind_gust_knots)
+        self.store.record(response, PLAN, reports)
+        target = self.root / "production-fixture-analytics.sqlite3"
+        publish_metar_analytics(self.store.database, target)
+        dashboard = json.loads((ROOT / "grafana/dashboards/banja-luka-meteorological-reference.json").read_text())
+        direction_panel = next(p for p in dashboard["panels"] if p["id"] == 7)
+        gust_panel = next(p for p in dashboard["panels"] if p["id"] == 5)
+        con = sqlite3.connect(target)
+        try:
+            direction_value = con.execute(direction_panel["targets"][0]["queryText"]).fetchone()[0]
+            gust_row = con.execute(gust_panel["targets"][0]["queryText"]).fetchone()
+            latest_report = con.execute(next(p for p in dashboard["panels"] if p["id"] == 19)["targets"][0]["queryText"]).fetchone()
+            self.assertEqual(direction_value, 180.0)
+            self.assertIsNotNone(gust_row)
+            self.assertIsNone(gust_row[0])
+            self.assertEqual(gust_panel["fieldConfig"]["defaults"]["noValue"], "NOT REPORTED")
+            self.assertEqual(latest_report[0], "2026-12-31T18:30:00+00:00")
+            self.assertEqual(latest_report[1], "METAR LQBK 311830Z 18015KT CAVOK 16/05 Q1004 NOSIG")
+            direction_map = direction_panel["fieldConfig"]["defaults"]["mappings"][0]["options"]
+            self.assertEqual(direction_map["180"]["text"], "180° S")
+        finally:
+            con.close()
 
     def test_dashboard_json_and_sql_queries_run_against_synthetic_publication(self):
         self.publish_fixture()
@@ -237,7 +267,9 @@ class MetarAnalyticsTests(unittest.TestCase):
             self.assertIsInstance(timestamp_row[1], int)
             direction_panel = next(p for p in panels if p["id"] == 7)
             latest_direction = con.execute(direction_panel["targets"][0]["queryText"]).fetchone()[0]
-            self.assertEqual(latest_direction, "VARIABLE")
+            self.assertEqual(latest_direction, -1.0)
+            direction_mapping = next(p for p in panels if p["id"] == 7)["fieldConfig"]["defaults"]["mappings"][0]["options"]
+            self.assertEqual(direction_mapping["-1"]["text"], "VARIABLE")
             latest_report = con.execute(next(p for p in panels if p["id"] == 19)["targets"][0]["queryText"]).fetchone()[1]
             self.assertIn("VRB02KT", latest_report)
             with self.assertRaises(sqlite3.OperationalError):

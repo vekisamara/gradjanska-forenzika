@@ -1,0 +1,12 @@
+[
+  {
+    "icaoId": "LQBK",
+    "obsTime": 1798741800,
+    "temp": 16,
+    "dewp": 5,
+    "wdir": 180,
+    "wspd": 15,
+    "altim": 1004,
+    "rawOb": "METAR LQBK 311830Z 18015KT CAVOK 16/05 Q1004 NOSIG"
+  }
+]

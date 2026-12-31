@@ -242,7 +242,8 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "velocityms"
+          "unit": "velocityms",
+          "noValue": "NOT REPORTED"
         },
         "overrides": []
       },
@@ -251,15 +252,15 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_gust_mps AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
-          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY observation_epoch ORDER BY report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_gust_mps AS value FROM ranked WHERE rn=1 ORDER BY observation_epoch DESC LIMIT 1",
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_gust_mps AS value FROM ranked WHERE rn=1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT wind_gust_mps AS value FROM ranked WHERE rn=1",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-metar-sqlite"
           }
         }
       ],
-      "description": "Latest LQBK source observation, independent of dashboard time range. Missing values remain NULL.",
+      "description": "Wind gust for the exact latest report. NULL displays NOT REPORTED; no zero or prior-report carry-forward.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -326,7 +327,7 @@
     },
     {
       "id": 7,
-      "title": "Latest wind direction state",
+      "title": "Latest wind direction",
       "type": "stat",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -339,7 +340,32 @@
         "h": 4
       },
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "unit": "degree",
+          "noValue": "NO OBSERVATION",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "VARIABLE"
+                },
+                "-2": {
+                  "text": "CALM"
+                },
+                "-3": {
+                  "text": "NOT REPORTED"
+                },
+                "-4": {
+                  "text": "UNDECODED"
+                },
+                "180": {
+                  "text": "180\u00b0 S"
+                }
+              }
+            }
+          ]
+        },
         "overrides": []
       },
       "targets": [
@@ -347,15 +373,15 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL THEN printf('%.0f\u00b0',wind_direction_degrees) WHEN wind_direction_state='DIRECTION' THEN 'DIRECTION UNDECODED' ELSE wind_direction_state END AS value FROM ranked WHERE rn=1",
-          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL THEN printf('%.0f\u00b0',wind_direction_degrees) WHEN wind_direction_state='DIRECTION' THEN 'DIRECTION UNDECODED' ELSE wind_direction_state END AS value FROM ranked WHERE rn=1",
+          "rawQueryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL THEN CAST(wind_direction_degrees AS REAL) WHEN wind_direction_state='VARIABLE' THEN -1.0 WHEN wind_direction_state='CALM' THEN -2.0 WHEN wind_direction_state='NOT_REPORTED' THEN -3.0 ELSE -4.0 END AS value FROM ranked WHERE rn=1",
+          "queryText": "WITH ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY station_id ORDER BY observation_epoch DESC,report_id DESC) AS rn FROM metar_observation WHERE station_id='LQBK') SELECT CASE WHEN wind_direction_state='DIRECTION' AND wind_direction_degrees IS NOT NULL THEN CAST(wind_direction_degrees AS REAL) WHEN wind_direction_state='VARIABLE' THEN -1.0 WHEN wind_direction_state='CALM' THEN -2.0 WHEN wind_direction_state='NOT_REPORTED' THEN -3.0 ELSE -4.0 END AS value FROM ranked WHERE rn=1",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-metar-sqlite"
           }
         }
       ],
-      "description": "Uses the exact latest report. Numeric degrees are shown only when decoded; VARIABLE and CALM remain categorical; NOT_REPORTED and DIRECTION UNDECODED remain distinct.",
+      "description": "Uses the exact latest METAR report. A numeric result is degrees from true north. Negative query-only state codes are mapped to VARIABLE, CALM, NOT REPORTED or UNDECODED; they are not measurements.",
       "options": {
         "reduceOptions": {
           "calcs": [

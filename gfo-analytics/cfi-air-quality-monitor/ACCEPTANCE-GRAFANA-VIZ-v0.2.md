@@ -44,6 +44,18 @@ The production failure evidence supplied for FIX04 confirms that Debian 13 / sys
 | Runtime and administrator contexts share one exclusion lock | Existing thread-level contention test passes. `systemd_namespace_lock_acceptance.py` tests both directions between a `PrivateUsers=yes` service and an unnamespaced host-context lock holder on a disposable fixture. | Existing test: PASS; actual namespace/host contention harness: **NOT ASSESSED** |
 | Deployment and rollback preserve FIX03 transition behavior and overrides | FIX03 transition gate test still passes. FIX04 restore installs the namespace-safe helper and intentionally does not restore the archived FIX03 helper. | Gate regression: PASS; full deploy/rollback simulation: **NOT ASSESSED** |
 | Collector, evidence, and existing timers unchanged | No collector, source database, RAW, manifest, timer, or production host changes were made in this worktree. | PASS by diff review; current production state: **NOT ASSESSED** |
-| Existing regression suite and payload manifest | 55/55 unit tests pass; payload checksums pass after manifest refresh. | PASS |
+| Existing regression suite and payload manifest | 57/57 unit tests pass; payload checksums pass after manifest refresh. | PASS |
+
+### FIX05 attestation-parent GID correction
+
+FIX05 maps the attested host GID through `/proc/self/gid_map`; only an unmapped host GID is represented by `/proc/sys/kernel/overflowgid`. Thus host `/var/lib` GID 0 maps to namespace GID 65534 in the confirmed `1001 1001 1` namespace, while direct host-side GID 0 remains GID 0. No UID or other attestation checks changed. Target host validation remains **NOT ASSESSED** because FIX05 was not deployed.
+
+| FIX05 check | Evidence | Status |
+|---|---|---|
+| Production mapping root GID 0 to overflow GID 65534 | Targeted regression uses the confirmed one-entry `1001 1001 1` map. | PASS |
+| Direct host mapping preserved | Targeted regression checks `0 0 4294967295` resolves host GID 0 to 0. | PASS |
+| Unexpected observed GID rejected | Targeted regression checks observed GID 1001 does not match the unmapped host GID 0. | PASS |
+| Changed attestation-parent identity rejected | Regression alters the attested directory inode and confirms fail-closed validation. | PASS |
+| Production systemd check and deployment | No production commands were run. | **NOT ASSESSED** |
 
 Overall FIX04 production runtime acceptance remains **NOT ASSESSED** until an administrator executes the disposable namespace acceptance harness and read-only host preflight described in `VIZ-002-FIX04-DEPLOYMENT.md`. Production deployment and rollback were not performed. PR #21 must remain open and unmerged pending independent review and owner-authorized acceptance.

@@ -115,3 +115,19 @@ sudo bash "$PROJECT_DIR/deploy/grafana-admin-viz002-rollback.sh" \
 ```
 
 Do not run rollback just because a preflight or postflight check fails. Preserve the recovery snapshot and request owner-directed action.
+
+## FIX05 GID-map correction
+
+The attestation parent is `/var/lib`, host `root:root` mode `0755`. FIX05 compares its observed GID to the namespace representation derived from `/proc/self/gid_map`. If the attested host GID is outside every mapped parent-GID range, the expected observed value is read from `/proc/sys/kernel/overflowgid`; no fixed overflow GID is accepted universally. The direct host map `0 0 4294967295` therefore preserves GID 0, while the confirmed service map `1001 1001 1` represents host GID 0 as overflow GID 65534. UID, inode, device, owner, ctime, link-count, and mode checks are unchanged.
+
+The deployment command must use the full SHA of the root-controlled clean FIX05 checkout. Resolve it before approval and pass it unchanged:
+
+```sh
+PROJECT_DIR=/root/cfi-aqm-viz002-fix05/repo/gfo-analytics/cfi-air-quality-monitor
+FIX05_COMMIT="$(sudo git -C /root/cfi-aqm-viz002-fix05/repo rev-parse HEAD)"
+sudo bash "$PROJECT_DIR/deploy/grafana-admin-viz002-deploy.sh" \
+  "$PROJECT_DIR" "$FIX05_COMMIT" \
+  --owner-approved-pause --owner-approved-auto-recovery
+```
+
+This command is prepared only. FIX05 does not authorize production deployment; obtain separate owner approval before running it.

@@ -41,6 +41,37 @@ def _overflow_uid() -> int:
         return 65534
 
 
+def _namespace_gid(host_gid: int, gid_map_path: Path = Path("/proc/self/gid_map"),
+                   overflow_path: Path = Path("/proc/sys/kernel/overflowgid")) -> int:
+    """Translate a host GID into this process namespace, or return its overflow GID."""
+    if type(host_gid) is not int or host_gid < 0:
+        raise RuntimeError("attested host GID is invalid")
+    try:
+        rows = gid_map_path.read_text().splitlines()
+        ranges = [tuple(map(int, line.split())) for line in rows if line.strip()]
+        if any(len(row) != 3 or min(row) < 0 or row[2] < 1 for row in ranges):
+            raise ValueError("invalid gid_map range")
+        matches = [inside + (host_gid - outside)
+                   for inside, outside, length in ranges
+                   if outside <= host_gid < outside + length]
+        if len(matches) > 1:
+            raise ValueError("overlapping gid_map ranges")
+        if matches:
+            return matches[0]
+        overflow_gid = int(overflow_path.read_text().strip())
+        if overflow_gid < 0:
+            raise ValueError("invalid overflow GID")
+        return overflow_gid
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("cannot determine namespace GID mapping") from exc
+
+
+def _namespace_gid_matches(observed_gid: int, host_gid: int,
+                           gid_map_path: Path = Path("/proc/self/gid_map"),
+                           overflow_path: Path = Path("/proc/sys/kernel/overflowgid")) -> bool:
+    return observed_gid == _namespace_gid(host_gid, gid_map_path, overflow_path)
+
+
 def _stat_regular(path: Path, label: str) -> os.stat_result:
     st = path.lstat()
     if not stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
@@ -89,9 +120,9 @@ def _read_attestation(path: Path, service_gid: int) -> dict[str, int]:
         if (not _matches_root_owner(att_dir.st_uid, data, data["host_uid"], att_dir.st_dev,
                                     att_dir.st_ino, "attestation_dir")
                 or data["attestation_dir_uid"] != data["host_uid"]
-                or (att_dir.st_dev, att_dir.st_ino, att_dir.st_gid, stat.S_IMODE(att_dir.st_mode)) !=
-                (data["attestation_dir_dev"], data["attestation_dir_ino"],
-                 data["attestation_dir_gid"], data["attestation_dir_mode"])):
+                or (att_dir.st_dev, att_dir.st_ino, stat.S_IMODE(att_dir.st_mode)) !=
+                (data["attestation_dir_dev"], data["attestation_dir_ino"], data["attestation_dir_mode"])
+                or not _namespace_gid_matches(att_dir.st_gid, data["attestation_dir_gid"])):
             raise RuntimeError("lock ownership attestation directory identity changed")
         return data
     finally:

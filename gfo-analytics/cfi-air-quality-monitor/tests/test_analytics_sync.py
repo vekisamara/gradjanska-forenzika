@@ -174,6 +174,35 @@ class AnalyticsSyncTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'attestation'):
                     lock_module.open_lock(path,'test-user',os.getuid())
 
+    def test_attestation_parent_gid_uses_namespace_map_and_overflow_gid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); gid_map=root/'gid_map'; overflow=root/'overflowgid'
+            gid_map.write_text('1001 1001 1\n'); overflow.write_text('65534\n')
+            # Production: /var/lib is host root:root, but its unmapped host GID 0
+            # is observed as the namespace overflow GID under map 1001 -> 1001.
+            self.assertEqual(lock_module._namespace_gid(0,gid_map,overflow),65534)
+            self.assertTrue(lock_module._namespace_gid_matches(65534,0,gid_map,overflow))
+            self.assertFalse(lock_module._namespace_gid_matches(1001,0,gid_map,overflow))
+            self.assertEqual(lock_module._namespace_gid(1001,gid_map,overflow),1001)
+            # A host namespace mapping preserves GID 0 directly.
+            gid_map.write_text('0 0 4294967295\n')
+            self.assertEqual(lock_module._namespace_gid(0,gid_map,overflow),0)
+
+    def test_attestation_parent_rejects_changed_directory_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); lockdir=root/'control'; lockdir.mkdir(mode=0o750)
+            os.chown(lockdir,os.getuid(),os.getgid()); os.chmod(lockdir,0o750)
+            path=lockdir/'pipeline.lock'
+            with mock.patch.object(lock_module.pwd,'getpwnam',return_value=mock.Mock(pw_gid=os.getgid())):
+                lock_module.initialize(path,'test-user',os.getuid())
+                att_path=lock_module.attestation_path(path)
+                att=json.loads(att_path.read_text()); att['attestation_dir_ino']+=1
+                os.chmod(att_path,0o600)
+                att_path.write_text(json.dumps(att,sort_keys=True,separators=(',',':'))+'\n')
+                os.chmod(att_path,0o440)
+                with self.assertRaisesRegex(RuntimeError,'directory identity changed'):
+                    lock_module.open_lock(path,'test-user',os.getuid())
+
     def test_initializer_cannot_attest_non_root_host_objects(self):
         if os.geteuid() == 0:
             self.skipTest('test requires an unprivileged test runner')

@@ -1,5 +1,13 @@
 # CFI-AQM Grafana v0.2 acceptance record
 
+## FIX06 deployment readiness correction
+
+The VIZ-002 deployment previously restarted Grafana and immediately compared its listener set. The deployed journal showed the process starting at 01:51:48, automatic recovery restarting it at 01:51:51, and the HTTP listener appearing at 01:51:56. This confirms the deployment check could run during normal startup and report a false listener change.
+
+FIX06 adds a bounded 30-second readiness check after the VIZ-002 deployment restart and automatic recovery restart, and after the explicit VIZ-002 rollback restart. The helper captures the pre-restart Grafana endpoint, compares normalized Grafana-owned TCP listener endpoints without PID, FD or queue fields, tolerates a temporarily absent listener, rejects any different Grafana address or port, and checks `/api/health` on that expected endpoint. Two consecutive successful listener and HTTP checks are required. The helper does not change Grafana network configuration.
+
+Targeted tests cover delayed listener appearance, volatile `ss` fields, unexpected address and port rejection, the two-success requirement, and timeout. Full regression and payload checksum results are recorded in the FIX06 PR update. Production deployment remains NOT ASSESSED; no FIX06 command was run on `dva`.
+
 ## Candidate
 
 - Branch: `dev/cfi-aqm-viz-002`

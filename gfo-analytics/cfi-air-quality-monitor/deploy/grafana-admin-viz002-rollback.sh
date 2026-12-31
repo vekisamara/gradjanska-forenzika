@@ -34,7 +34,7 @@ for q in (p,*p.parents):
  if stat.S_ISLNK(s.st_mode) or not stat.S_ISDIR(s.st_mode) or s.st_uid!=0 or s.st_mode&0o022: raise SystemExit(f'unsafe root-controlled staging component: {q}')
 if subprocess.check_output(['git','-C',str(p),'rev-parse','HEAD'],text=True).strip()!=expected: raise SystemExit('staged commit differs from approved commit')
 if subprocess.check_output(['git','-C',str(p),'status','--porcelain','--untracked-files=all','--ignore-submodules=none'],text=True): raise SystemExit('staged worktree is dirty')
-items=['deploy/viz002-payload.sha256','deploy/grafana-admin-viz002-deploy.sh','deploy/grafana-admin-viz002-rollback.sh','deploy/grafana_config_recovery.py','deploy/sync_analytics.py','deploy/run_analytics_pipeline.py','deploy/secure_pipeline_lock.py','deploy/viz002_admin_phase.py','deploy/measurement-contract-v0.2.csv','deploy/cfi-aqm-analytics-pipeline.service','grafana/dashboards/air-quality-overview.json','grafana/dashboards/borik-eko-toplane.json','grafana/dashboards/data-integrity-monitoring.json']
+items=['deploy/viz002-payload.sha256','deploy/grafana-admin-viz002-deploy.sh','deploy/grafana-admin-viz002-rollback.sh','deploy/grafana_readiness.py','deploy/grafana_config_recovery.py','deploy/sync_analytics.py','deploy/run_analytics_pipeline.py','deploy/secure_pipeline_lock.py','deploy/viz002_admin_phase.py','deploy/measurement-contract-v0.2.csv','deploy/cfi-aqm-analytics-pipeline.service','grafana/dashboards/air-quality-overview.json','grafana/dashboards/borik-eko-toplane.json','grafana/dashboards/data-integrity-monitoring.json']
 for item in items:
  q=p/item; s=q.lstat()
  if stat.S_ISLNK(s.st_mode) or not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or s.st_mode&0o022: raise SystemExit(f'unsafe payload file: {q}')
@@ -93,7 +93,9 @@ run_cfi_systemctl start cfi-aqm-analytics-pipeline.service
 run_cfi_systemctl show cfi-aqm-analytics-pipeline.service --property=Result --value | grep -Fx success >/dev/null
 run_cfi_systemctl start cfi-aqm-analytics-sync.timer
 run_cfi_systemctl is-active --quiet cfi-aqm-analytics-sync.timer
+GRAFANA_EXPECTED_ENDPOINT="$(python3 "$PROJECT_DIR/deploy/grafana_readiness.py" capture --port 3000)"
 systemctl restart grafana-server
 systemctl is-active --quiet grafana-server
+python3 "$PROJECT_DIR/deploy/grafana_readiness.py" wait --expected "$GRAFANA_EXPECTED_ENDPOINT" --timeout 30
 echo "VIZ-002 artifacts restored from verified snapshot $SNAPSHOT_ID; snapshot retained. Collector and evidence files were not touched."
 echo 'Runtime acceptance after rollback remains NOT ASSESSED until documented read-only checks pass.'

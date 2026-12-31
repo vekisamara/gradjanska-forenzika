@@ -22,6 +22,7 @@ PIPELINE_UNIT=/etc/systemd/user/cfi-aqm-analytics-pipeline.service
 RECOVERY="$PROJECT_DIR/deploy/grafana_config_recovery.py"
 LOCK_HELPER="$PROJECT_DIR/deploy/secure_pipeline_lock.py"
 PHASE_HELPER="$PROJECT_DIR/deploy/viz002_admin_phase.py"
+READINESS_HELPER="$PROJECT_DIR/deploy/grafana_readiness.py"
 
 [[ "$(id -u)" -eq 0 ]] || { echo 'Run through sudo on dva.' >&2; exit 1; }
 [[ "$(hostname -s)" == "$EXPECTED_HOST" ]] || { echo "Refusing deployment on host $(hostname -s); expected $EXPECTED_HOST." >&2; exit 1; }
@@ -39,7 +40,7 @@ for path in (project,*project.parents):
 head=subprocess.check_output(['git','-C',str(project),'rev-parse','HEAD'],text=True).strip()
 if head!=expected: raise SystemExit(f'staged Git HEAD {head} differs from approved commit {expected}')
 if subprocess.check_output(['git','-C',str(project),'status','--porcelain','--untracked-files=all','--ignore-submodules=none'],text=True): raise SystemExit('staged Git worktree is dirty')
-relative=['deploy/viz002-payload.sha256','deploy/grafana-admin-viz002-deploy.sh','deploy/grafana-admin-viz002-rollback.sh','deploy/grafana_config_recovery.py','deploy/sync_analytics.py','deploy/run_analytics_pipeline.py','deploy/secure_pipeline_lock.py','deploy/viz002_admin_phase.py','deploy/measurement-contract-v0.2.csv','deploy/cfi-aqm-analytics-pipeline.service','grafana/dashboards/air-quality-overview.json','grafana/dashboards/borik-eko-toplane.json','grafana/dashboards/data-integrity-monitoring.json']
+relative=['deploy/viz002-payload.sha256','deploy/grafana-admin-viz002-deploy.sh','deploy/grafana-admin-viz002-rollback.sh','deploy/grafana_readiness.py','deploy/grafana_config_recovery.py','deploy/sync_analytics.py','deploy/run_analytics_pipeline.py','deploy/secure_pipeline_lock.py','deploy/viz002_admin_phase.py','deploy/measurement-contract-v0.2.csv','deploy/cfi-aqm-analytics-pipeline.service','grafana/dashboards/air-quality-overview.json','grafana/dashboards/borik-eko-toplane.json','grafana/dashboards/data-integrity-monitoring.json']
 for item in relative:
  path=project/item; st=path.lstat()
  if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022: raise SystemExit(f'payload is not a secure root-owned regular file: {path}')
@@ -55,8 +56,7 @@ grep -Fq 'mode=ro&_pragma=query_only(1)' /etc/grafana/provisioning/datasources/c
 PLUGIN_MANIFEST=/var/lib/grafana/plugins/frser-sqlite-datasource/plugin.json
 [[ -f "$PLUGIN_MANIFEST" && ! -L "$PLUGIN_MANIFEST" ]] || { echo 'Pinned SQLite plugin manifest missing or unsafe.' >&2; exit 1; }
 [[ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["info"]["version"])' "$PLUGIN_MANIFEST")" == 4.1.3 ]] || { echo 'SQLite plugin is not pinned version 4.1.3.' >&2; exit 1; }
-GRAFANA_LISTENERS_BEFORE="$(ss -H -ltn | awk '$4 ~ /:3000$/ {print $4}' | sort -u)"
-[[ -n "$GRAFANA_LISTENERS_BEFORE" ]] || { echo 'Existing Grafana listener on port 3000 was not found.' >&2; exit 1; }
+GRAFANA_EXPECTED_ENDPOINT="$(python3 "$READINESS_HELPER" capture --port 3000)"
 
 run_cfi_systemctl() {
     sudo -u "$SERVICE_USER" env "XDG_RUNTIME_DIR=$RUNTIME_DIR" \
@@ -155,6 +155,8 @@ rollback_on_error() {
                 echo 'Restoration files recovered but the analytics timer could not be resumed; owner intervention is required.' >&2
             elif ! systemctl restart grafana-server; then
                 recovery_rc=1
+            elif ! python3 "$READINESS_HELPER" wait --expected "$GRAFANA_EXPECTED_ENDPOINT" --timeout 30; then
+                recovery_rc=1
             fi
         elif [[ $recovery_rc -eq 0 ]]; then
             run_cfi_systemctl start cfi-aqm-analytics-sync.timer || recovery_rc=$?
@@ -205,8 +207,7 @@ PY
 run_locked_phase publish "$PROJECT_DIR" "$SNAPSHOT_DIR" "$RECOVERY"
 systemctl restart grafana-server
 systemctl is-active --quiet grafana-server
-GRAFANA_LISTENERS_AFTER="$(ss -H -ltn | awk '$4 ~ /:3000$/ {print $4}' | sort -u)"
-[[ "$GRAFANA_LISTENERS_AFTER" == "$GRAFANA_LISTENERS_BEFORE" ]] || { echo 'Grafana listener changed during deployment.' >&2; exit 1; }
+python3 "$READINESS_HELPER" wait --expected "$GRAFANA_EXPECTED_ENDPOINT" --timeout 30
 run_cfi_systemctl start cfi-aqm-analytics-sync.timer
 run_cfi_systemctl is-active --quiet cfi-aqm-analytics-sync.timer
 PAUSED=0

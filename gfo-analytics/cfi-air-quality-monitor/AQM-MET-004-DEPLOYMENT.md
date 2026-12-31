@@ -10,11 +10,11 @@ Existing unit files and their systemd hardening are not replaced. The procedure 
 
 ## Consolidated owner command
 
-The following command uses the existing staging checkout path reported by the owner. The payload commit is filled in after FIX01 is pushed. Set `GRAFANA_URL` to the already configured local Grafana endpoint if it is not reachable at loopback. The read-only Grafana service-account token is entered without echo and is used only for provisioning API verification.
+The following command uses the existing staging checkout path reported by the owner and pins FIX01 payload commit `b9aeb865a86d48841c3c164028acfa8161113f4a`. Set `GRAFANA_URL` to the already configured local Grafana endpoint if it is not reachable at loopback. The read-only Grafana service-account token is entered without echo and is used only for provisioning API verification.
 
 ```sh
 set -euo pipefail
-COMMIT_SHA='FIX01_COMMIT_SHA'
+COMMIT_SHA='b9aeb865a86d48841c3c164028acfa8161113f4a'
 REPO='/root/cfi-aqm-met004.XWVJQL/repo'
 GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3000}"
 BACKUP="/var/backups/cfi-aqm-met-004/fix01-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -37,8 +37,7 @@ for f in /var/lib/cfi-aqm-meteo-analytics/metar-analytics.sqlite3 /etc/grafana/p
 done
 install -o root -g root -m 0755 deploy/sync_metar_analytics.py /opt/cfi-aqm-metar-analytics/sync_metar_analytics.py
 install -o root -g root -m 0644 src/metar_analytics.py /opt/cfi-aqm-metar-analytics/metar_analytics.py
-rm -f -- /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/metar_analytics.py /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources/__init__.py
-rmdir --ignore-fail-on-non-empty /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources /opt/cfi-aqm-metar-analytics/src
+rm -rf -- /opt/cfi-aqm-metar-analytics/src/cfi_aqm_sources /opt/cfi-aqm-metar-analytics/src
 
 # Verify the installed units are byte-identical to this payload and valid.
 cmp -s deploy/cfi-aqm-metar-analytics-sync.service.proposed /etc/systemd/system/cfi-aqm-metar-analytics-sync.service

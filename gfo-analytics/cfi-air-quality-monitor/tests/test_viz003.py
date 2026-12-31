@@ -74,6 +74,8 @@ class DashboardQueryTests(unittest.TestCase):
         self.assertEqual(dashboard["time"]["from"], "now-24h")
         self.assertEqual(dashboard["templating"]["list"][0]["multi"], True)
         self.assertEqual(dashboard["templating"]["list"][0]["includeAll"], True)
+        status_panels = [panel for panel in dashboard["panels"] if panel["type"] == "text"]
+        self.assertTrue(any("NOT ASSESSED" in panel["options"]["content"] for panel in status_panels))
         conn = sqlite3.connect(":memory:")
         conn.executescript("""
             CREATE TABLE sample_revision(sample_id INTEGER PRIMARY KEY,station_id TEXT,period TEXT,source_time_raw TEXT,first_seen_utc TEXT,source_time_utc TEXT,source_time_status TEXT,source_time_local_order TEXT,payload_digest TEXT);
@@ -96,8 +98,14 @@ class DashboardQueryTests(unittest.TestCase):
                     results = conn.execute(query).fetchall()
                 except sqlite3.Error as exc:
                     self.fail(f"panel {panel['id']} SQL failed: {exc}\n{query}")
+                if panel["type"] == "stat":
+                    self.assertEqual(len(results), 1, f"Stat panel {panel['id']} must return one field row")
+                    self.assertTrue(all(value is None or isinstance(value, (int, float)) for value in results[0]),
+                                    f"Stat panel {panel['id']} must return numeric/null data, not status strings")
                 if panel["id"] == 2:
                     self.assertEqual({row[0] for row in results}, {"Borik", "Centar", "Paprikovac"})
+                    pollutant_row = next(row for row in results if row[0] == "Borik" and row[2] == "PM2.5")
+                    self.assertIn("µg/m³ (provisional source UI cue; period unconfirmed)", pollutant_row[4])
                     for station_filter, expected_stations in [
                         ("'bl-borik'", {"Borik"}),
                         ("'bl-borik','bl-centar'", {"Borik", "Centar"}),
@@ -105,6 +113,17 @@ class DashboardQueryTests(unittest.TestCase):
                         filtered = query.replace("'bl-borik','bl-centar','bl-paprikovac'", station_filter)
                         filtered_rows = conn.execute(filtered).fetchall()
                         self.assertEqual({row[0] for row in filtered_rows}, expected_stations)
+                if panel["id"] == 100:
+                    self.assertEqual(results, [(8.1,)])
+                    self.assertEqual(panel["fieldConfig"]["defaults"]["noValue"], "NO VALID OBSERVATION")
+                    self.assertIn("unit unconfirmed", panel["title"])
+                if panel["id"] == 104:
+                    self.assertEqual(results, [(11.0,)])
+                    self.assertIn("UI unit µg/m³; period unconfirmed", panel["title"])
+                if panel["id"] == 107:
+                    self.assertEqual(results, [(60.0,)])
+                if panel["id"] == 112:
+                    self.assertEqual(results, [(None,)])
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@
   ],
   "timezone": "Europe/Sarajevo",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5m",
   "time": {
     "from": "now-24h",
@@ -61,8 +61,8 @@
   "panels": [
     {
       "id": 20,
-      "title": "Mean air temperature",
-      "type": "stat",
+      "title": "Mean temperature — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -73,49 +73,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe unit and/or measurement period is unconfirmed. Raw station values appear below without conversion."
       },
       "description": "°C requested by the brief; NOT ASSESSED until source unit/window is confirmed."
     },
     {
       "id": 21,
-      "title": "Mean relative humidity",
-      "type": "stat",
+      "title": "Mean relative humidity — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -126,49 +97,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe unit and/or measurement period is unconfirmed. Raw station values appear below without conversion."
       },
       "description": "% requested by the brief; NOT ASSESSED until source unit/window is confirmed."
     },
     {
       "id": 22,
-      "title": "Mean wind speed",
-      "type": "stat",
+      "title": "Mean wind speed — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -179,49 +121,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe unit and/or measurement period is unconfirmed. Raw station values appear below without conversion."
       },
       "description": "m/s requested by the brief; NOT ASSESSED until source unit/window is confirmed."
     },
     {
       "id": 23,
-      "title": "Representative wind direction",
-      "type": "stat",
+      "title": "Representative wind direction — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -232,49 +145,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe unit and/or measurement period is unconfirmed. Raw station values appear below without conversion."
       },
       "description": "degrees/cardinal requested by the brief; NOT ASSESSED until source unit/window is confirmed."
     },
     {
       "id": 24,
-      "title": "Mean pressure",
-      "type": "stat",
+      "title": "Mean atmospheric pressure — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -285,49 +169,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe unit and/or measurement period is unconfirmed. Raw station values appear below without conversion."
       },
       "description": "unit not confirmed requested by the brief; NOT ASSESSED until source unit/window is confirmed."
     },
     {
       "id": 25,
-      "title": "EAQI category",
-      "type": "stat",
+      "title": "European AQI category — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -338,49 +193,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Measurement unit, averaging period and source time contract are unconfirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nHourly units/windows, source timestamps and station classification are not established. No category or dominant pollutant is inferred."
       },
       "description": "Worst valid station category; presently NOT ASSESSED. This would be a CFI monitored-location aggregation, not an official city-wide AQI."
     },
     {
       "id": 26,
-      "title": "Mean PM2.5",
-      "type": "stat",
+      "title": "Mean PM2.5 — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -391,49 +217,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe source UI has a provisional µg/m³ cue, but the averaging period and source-time semantics are unconfirmed. The mean is withheld; raw station values appear below."
       },
       "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
     },
     {
       "id": 27,
-      "title": "Mean PM10",
-      "type": "stat",
+      "title": "Mean PM10 — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -444,49 +241,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe source UI has a provisional µg/m³ cue, but the averaging period and source-time semantics are unconfirmed. The mean is withheld; raw station values appear below."
       },
       "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
     },
     {
       "id": 28,
-      "title": "Mean NO2",
-      "type": "stat",
+      "title": "Mean NO2 — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -497,49 +265,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe source UI has a provisional µg/m³ cue, but the averaging period and source-time semantics are unconfirmed. The mean is withheld; raw station values appear below."
       },
       "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
     },
     {
       "id": 29,
-      "title": "Mean SO2",
-      "type": "stat",
+      "title": "Mean SO2 — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -550,49 +289,20 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe source UI has a provisional µg/m³ cue, but the averaging period and source-time semantics are unconfirmed. The mean is withheld; raw station values appear below."
       },
       "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
     },
     {
       "id": 30,
-      "title": "Mean O3",
-      "type": "stat",
+      "title": "Mean O3 — NOT ASSESSED",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
@@ -603,42 +313,13 @@
         "w": 4,
         "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Contracts and comparable source-time cohort are not confirmed.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "gray"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nThe source UI has a provisional µg/m³ cue, but the averaging period and source-time semantics are unconfirmed. The mean is withheld; raw station values appear below."
       },
       "description": "Shown as NOT ASSESSED while units/averaging periods and source-time comparability remain unconfirmed."
     },
@@ -672,6 +353,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "noValue": "0 confirmed",
           "color": {
             "mode": "fixed",
             "fixedColor": "gray"
@@ -696,6 +378,996 @@
       "description": "Count of stations with a numeric current value, confirmed unit/window, and valid UTC source timestamp. It is not a city-mean contributor count; the per-parameter observed and contract counts are in the table below."
     },
     {
+      "id": 100,
+      "title": "Borik — Temperature · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='temperature'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='temperature'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Borik. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 101,
+      "title": "Borik — Humidity · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 8,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='humidity'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='humidity'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Borik. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 102,
+      "title": "Borik — Wind speed · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='wind_speed'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='wind_speed'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Borik. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 103,
+      "title": "Borik — Wind direction · raw; unit/convention unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='wind_direction'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='wind_direction'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Borik. Raw value only; unit/convention unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 104,
+      "title": "Borik — PM2.5 · raw; UI unit µg/m³; period unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='PM2.5'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='PM2.5'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Borik. Raw value only; UI unit µg/m³; period unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 105,
+      "title": "Borik — PM10 · raw; UI unit µg/m³; period unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 8,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='PM10'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-borik' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-borik' AND r.period='current' AND o.field='PM10'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Borik. Raw value only; UI unit µg/m³; period unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 106,
+      "title": "Centar — Temperature · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='temperature'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='temperature'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Centar. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 107,
+      "title": "Centar — Humidity · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='humidity'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='humidity'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Centar. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 108,
+      "title": "Centar — Wind speed · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='wind_speed'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='wind_speed'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Centar. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 109,
+      "title": "Centar — Wind direction · raw; unit/convention unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='wind_direction'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='wind_direction'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Centar. Raw value only; unit/convention unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 110,
+      "title": "Centar — PM2.5 · raw; UI unit µg/m³; period unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='PM2.5'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='PM2.5'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Centar. Raw value only; UI unit µg/m³; period unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 111,
+      "title": "Centar — PM10 · raw; UI unit µg/m³; period unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='PM10'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-centar' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-centar' AND r.period='current' AND o.field='PM10'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Centar. Raw value only; UI unit µg/m³; period unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 112,
+      "title": "Paprikovac — Temperature · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='temperature'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='temperature'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Paprikovac. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 113,
+      "title": "Paprikovac — Humidity · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='humidity'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='humidity'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Paprikovac. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 114,
+      "title": "Paprikovac — Wind speed · raw; unit unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='wind_speed'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='wind_speed'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Paprikovac. Raw value only; unit unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 115,
+      "title": "Paprikovac — Wind direction · raw; unit/convention unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='wind_direction'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='wind_direction'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Paprikovac. Raw value only; unit/convention unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 116,
+      "title": "Paprikovac — PM2.5 · raw; UI unit µg/m³; period unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='PM2.5'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='PM2.5'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Paprikovac. Raw value only; UI unit µg/m³; period unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
+      "id": 117,
+      "title": "Paprikovac — PM10 · raw; UI unit µg/m³; period unconfirmed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cfi-aqm-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "timeColumns": [],
+          "rawQueryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='PM10'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "queryText": "WITH station AS (SELECT 'bl-paprikovac' AS station_id), ranked AS (\n SELECT r.station_id,o.numeric_value,ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n   (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n WHERE r.station_id='bl-paprikovac' AND r.period='current' AND o.field='PM10'\n)\nSELECT ranked.numeric_value AS value FROM station LEFT JOIN ranked ON ranked.station_id=station.station_id AND ranked.rn=1",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "cfi-aqm-sqlite"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "NO VALID OBSERVATION",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "description": "Latest value in the current feed slot for Paprikovac. Raw value only; UI unit µg/m³; period unconfirmed. Missing or unparsable numeric value displays NO VALID OBSERVATION. Neutral styling; no inferred unit or conversion."
+    },
+    {
       "id": 2,
       "title": "Current atmospheric and pollutant observations — source values",
       "type": "table",
@@ -705,7 +1377,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 20,
         "w": 24,
         "h": 9
       },
@@ -722,8 +1394,8 @@
           "refId": "A",
           "queryType": "table",
           "timeColumns": [],
-          "rawQueryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), ranked AS (\n SELECT r.station_id,r.period,r.source_time_raw,r.source_time_status,r.source_time_local_order,r.first_seen_utc,r.payload_digest,r.sample_id,\n        o.field,o.raw_value,o.numeric_value,mc.measurement_unit,mc.averaging_period,mc.confirmation_status,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n)\nSELECT s.station,s.station_id,COALESCE(q.field,'(no current values)') AS parameter,q.numeric_value AS raw_numeric_value,\n       CASE WHEN q.confirmation_status='CONFIRMED' AND q.measurement_unit IS NOT NULL AND q.averaging_period IS NOT NULL THEN q.measurement_unit ELSE 'unit/period unconfirmed' END AS unit_and_period,\n       COALESCE(q.confirmation_status,'NOT AVAILABLE') AS contract_status,q.source_time_raw AS source_observation_time_raw,\n       q.source_time_status,q.first_seen_utc AS cfi_first_seen_utc,\n       CASE WHEN q.source_time_status='timezone_unconfirmed' THEN 'NOT ASSESSED — source timezone unconfirmed' ELSE 'NOT ASSESSED' END AS observation_freshness,\n       q.payload_digest,q.sample_id\nFROM stations s LEFT JOIN ranked q ON q.station_id=s.station_id AND q.rn=1\nWHERE s.station_id IN (${station:sqlstring})\nORDER BY s.station, q.field",
-          "queryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), ranked AS (\n SELECT r.station_id,r.period,r.source_time_raw,r.source_time_status,r.source_time_local_order,r.first_seen_utc,r.payload_digest,r.sample_id,\n        o.field,o.raw_value,o.numeric_value,mc.measurement_unit,mc.averaging_period,mc.confirmation_status,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n)\nSELECT s.station,s.station_id,COALESCE(q.field,'(no current values)') AS parameter,q.numeric_value AS raw_numeric_value,\n       CASE WHEN q.confirmation_status='CONFIRMED' AND q.measurement_unit IS NOT NULL AND q.averaging_period IS NOT NULL THEN q.measurement_unit ELSE 'unit/period unconfirmed' END AS unit_and_period,\n       COALESCE(q.confirmation_status,'NOT AVAILABLE') AS contract_status,q.source_time_raw AS source_observation_time_raw,\n       q.source_time_status,q.first_seen_utc AS cfi_first_seen_utc,\n       CASE WHEN q.source_time_status='timezone_unconfirmed' THEN 'NOT ASSESSED — source timezone unconfirmed' ELSE 'NOT ASSESSED' END AS observation_freshness,\n       q.payload_digest,q.sample_id\nFROM stations s LEFT JOIN ranked q ON q.station_id=s.station_id AND q.rn=1\nWHERE s.station_id IN (${station:sqlstring})\nORDER BY s.station, q.field",
+          "rawQueryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), ranked AS (\n SELECT r.station_id,r.period,r.source_time_raw,r.source_time_status,r.source_time_local_order,r.first_seen_utc,r.payload_digest,r.sample_id,\n        o.field,o.raw_value,o.numeric_value,mc.measurement_unit,mc.averaging_period,mc.confirmation_status,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n)\nSELECT s.station,s.station_id,COALESCE(q.field,'(no current values)') AS parameter,q.numeric_value AS raw_numeric_value,\n       CASE WHEN q.confirmation_status='CONFIRMED' AND q.measurement_unit IS NOT NULL AND q.averaging_period IS NOT NULL THEN q.measurement_unit WHEN q.field IN ('O3','SO2','NO2','PM2.5','PM10') THEN 'µg/m³ (provisional source UI cue; period unconfirmed)' ELSE 'unit unconfirmed' END AS unit_and_period,\n       COALESCE(q.confirmation_status,'NOT AVAILABLE') AS contract_status,q.source_time_raw AS source_observation_time_raw,\n       q.source_time_status,q.first_seen_utc AS cfi_first_seen_utc,\n       CASE WHEN q.source_time_status='timezone_unconfirmed' THEN 'NOT ASSESSED — source timezone unconfirmed' ELSE 'NOT ASSESSED' END AS observation_freshness,\n       q.payload_digest,q.sample_id\nFROM stations s LEFT JOIN ranked q ON q.station_id=s.station_id AND q.rn=1\nWHERE s.station_id IN (${station:sqlstring})\nORDER BY s.station, q.field",
+          "queryText": "WITH stations(station_id,station) AS (VALUES ('bl-borik','Borik'),('bl-centar','Centar'),('bl-paprikovac','Paprikovac')), ranked AS (\n SELECT r.station_id,r.period,r.source_time_raw,r.source_time_status,r.source_time_local_order,r.first_seen_utc,r.payload_digest,r.sample_id,\n        o.field,o.raw_value,o.numeric_value,mc.measurement_unit,mc.averaging_period,mc.confirmation_status,\n        ROW_NUMBER() OVER (PARTITION BY r.station_id,o.field ORDER BY\n          (r.source_time_local_order IS NOT NULL) DESC,r.source_time_local_order DESC,r.first_seen_utc DESC,r.sample_id DESC) AS rn\n FROM sample_revision r JOIN observation o USING(sample_id)\n LEFT JOIN measurement_contract mc ON mc.station_id=r.station_id AND mc.field=o.field\n WHERE r.period='current' AND r.station_id IN (${station:sqlstring})\n)\nSELECT s.station,s.station_id,COALESCE(q.field,'(no current values)') AS parameter,q.numeric_value AS raw_numeric_value,\n       CASE WHEN q.confirmation_status='CONFIRMED' AND q.measurement_unit IS NOT NULL AND q.averaging_period IS NOT NULL THEN q.measurement_unit WHEN q.field IN ('O3','SO2','NO2','PM2.5','PM10') THEN 'µg/m³ (provisional source UI cue; period unconfirmed)' ELSE 'unit unconfirmed' END AS unit_and_period,\n       COALESCE(q.confirmation_status,'NOT AVAILABLE') AS contract_status,q.source_time_raw AS source_observation_time_raw,\n       q.source_time_status,q.first_seen_utc AS cfi_first_seen_utc,\n       CASE WHEN q.source_time_status='timezone_unconfirmed' THEN 'NOT ASSESSED — source timezone unconfirmed' ELSE 'NOT ASSESSED' END AS observation_freshness,\n       q.payload_digest,q.sample_id\nFROM stations s LEFT JOIN ranked q ON q.station_id=s.station_id AND q.rn=1\nWHERE s.station_id IN (${station:sqlstring})\nORDER BY s.station, q.field",
           "datasource": {
             "type": "frser-sqlite-datasource",
             "uid": "cfi-aqm-sqlite"
@@ -741,7 +1413,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 29,
         "w": 12,
         "h": 5
       },
@@ -777,7 +1449,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 17,
+        "y": 29,
         "w": 12,
         "h": 5
       },
@@ -806,38 +1478,26 @@
     {
       "id": 5,
       "title": "Dominant pollutant — NOT ASSESSED",
-      "type": "stat",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 34,
         "w": 8,
         "h": 4
       },
       "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
+        "defaults": {},
         "overrides": []
       },
-      "options": {},
-      "description": "No station has confirmed hourly pollutant units/windows, timestamp semantics, or station type; no dominant pollutant is inferred.",
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ]
+      "options": {
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nDominant pollutant cannot be selected until the station input contracts, hourly windows, source timestamps and station classification are confirmed."
+      },
+      "description": "No station has confirmed hourly pollutant units/windows, timestamp semantics, or station type; no dominant pollutant is inferred."
     },
     {
       "id": 6,
@@ -849,7 +1509,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 22,
+        "y": 34,
         "w": 16,
         "h": 4
       },
@@ -875,7 +1535,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 38,
         "w": 16,
         "h": 6
       },
@@ -911,7 +1571,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 26,
+        "y": 38,
         "w": 8,
         "h": 6
       },
@@ -937,7 +1597,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 44,
         "w": 24,
         "h": 4
       },
@@ -956,38 +1616,26 @@
     {
       "id": 1,
       "title": "Assessment gate — current evidence contracts",
-      "type": "stat",
+      "type": "text",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "cfi-aqm-sqlite"
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 48,
         "w": 24,
         "h": 4
       },
       "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
+        "defaults": {},
         "overrides": []
       },
-      "options": {},
-      "description": "Temperature, humidity, wind, pressure, pollutants and source windows are not confirmed by the machine-readable contract register.",
-      "targets": [
-        {
-          "refId": "A",
-          "queryType": "table",
-          "timeColumns": [],
-          "rawQueryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
-          "queryText": "SELECT 'NOT ASSESSED' AS value, 'Current feed contracts do not confirm units, hourly averaging, station class, or source-time timezone.' AS reason",
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "cfi-aqm-sqlite"
-          }
-        }
-      ]
+      "options": {
+        "mode": "markdown",
+        "content": "### NOT ASSESSED\nCurrent source contracts do not establish all units, periods or source timestamp semantics. The detail panels below distinguish raw values from missing observations."
+      },
+      "description": "Temperature, humidity, wind, pressure, pollutants and source windows are not confirmed by the machine-readable contract register."
     }
   ]
 }

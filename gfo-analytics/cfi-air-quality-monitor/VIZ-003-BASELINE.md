@@ -1,9 +1,9 @@
 # CFI-AQM VIZ-003 baseline and implementation record
 
-**Dashboard:** CFI-AQM — Banja Luka City Overview  
-**UID:** `banja-luka-city-overview`  
-**Development branch:** `dev/cfi-aqm-viz-003`  
-**Baseline:** VIZ-002 FIX06 `b4b9d922faa62f38fbbf39b95fb6fe7ab669225c`  
+**Dashboard:** CFI-AQM — Banja Luka City Overview (FIX01)
+**UID:** `banja-luka-city-overview`
+**Development branch:** `dev/cfi-aqm-viz-003`
+**Baseline:** VIZ-002 FIX06 `b4b9d922faa62f38fbbf39b95fb6fe7ab669225c`
 **Assessment date:** 2026-12-31
 
 ## Baseline audit
@@ -13,14 +13,18 @@
 - Source station identifiers are `bl-borik`, `bl-centar`, and `bl-paprikovac`.
 - Source labels are naive `DD-MM-YYYY HH:MM:SS`; `source_time_utc` is NULL and `source_time_status` is `timezone_unconfirmed` for parseable labels. `first_seen_utc` is CFI receipt/first-seen time and cannot stand in for the source observation time.
 - The contract register has 42 station/field rows. All 42 are `UNCONFIRMED`; units and averaging periods are blank. This includes temperature, humidity, wind speed/direction, pressure, and all air pollutants.
-- The current city feed has positional fields and three source period slots, but endpoint metadata does not establish the measurement window or unit for the fields. Its public JavaScript labels five pollutant fields in µg/m³, but the project register correctly keeps the endpoint contract unconfirmed pending authoritative operator/API documentation.
-- Existing dashboards and VIZ-002 files were inspected and left unchanged. No production host was accessed or modified for this work.
+- The current city feed has positional fields and three source slots, but endpoint metadata does not establish measurement windows. The City HTML/JS contains provisional cell mappings and µg/m³ cues for five pollutants. The full evidence levels and older reports are assessed in MCV-001.
+- The owner provisioned VIZ-003 on `dva` before FIX01; the owner observed raw data in the tables but `No data` in the string-valued Stat panels. No production host state was changed by FIX01.
 
 ## Dashboard behaviour
 
-The dashboard shows the latest raw current-period observations, source timestamp labels, contract status, first-seen timestamps, evidence identifiers, and station availability. It does not convert raw values. It gives each requested aggregate and the EAQI an explicit `NOT ASSESSED` state while the current contracts remain unconfirmed. Historical source-observation trends and wind visuals are withheld because source timestamp/interval and wind direction semantics are not established. The dashboard time picker remains available, but its current raw snapshot and static assessment cards are intentionally independent of historical range selection.
+Native Grafana Text panels now show static `NOT ASSESSED` messages. The prior Stat queries returned string fields to a numeric Stat reducer, which produced `No data`. Eighteen station/field Stat panels now query one numeric value each; a SQL NULL is shown as `NO VALID OBSERVATION` by the Stat `noValue` option. Values remain raw and neutral. PM2.5/PM10 cards display the provisional public UI µg/m³ cue with the unconfirmed period called out. Detailed evidence/contract tables remain below the cards.
 
-This is a constrained visualization candidate, not a claim that city-level aggregates are presently calculable. When contracts are confirmed, the tested calculation helpers require a common exact source timestamp cohort, equal station weighting, one contribution per station, a freshness window, and explicit valid contracts. One contributor is labelled as a single-station observation. No missing value is changed to zero.
+The dashboard gives aggregates and EAQI explicit `NOT ASSESSED` states while required evidence is missing. Historical source-observation trends and a wind compass/rose remain withheld because source timestamp/interval and wind direction semantics are unconfirmed. The time picker remains available; the latest current-slot cards are independent of it.
+
+The owner screenshot pair is consistent with Europe/Sarajevo winter time and about 100 seconds between source label and first-seen UTC, but is not timezone/DST confirmation. Historical cross-sample analysis could not be performed with the available SSH account: source and analytics DB files are not readable and `sudo -u cfi-aqm` requires an administrator password. A read-only aggregate timestamp audit is prepared in `deploy/mcv001_timestamp_audit.py`.
+
+When contracts are confirmed, tested calculation helpers require a common exact source timestamp cohort, equal station weighting, one contribution per station, a freshness window, and explicit valid contracts. One contributor is labelled as a single-station observation. No missing value is changed to zero.
 
 ## Security and integrity boundaries
 
@@ -31,6 +35,6 @@ This is a constrained visualization candidate, not a claim that city-level aggre
 
 ## Verification status
 
-Focused tests are in `tests/test_viz003.py`. They exercise scalar aggregation, exact timestamp cohort alignment, duplicate sample identity, stale exclusion, wind vector wrap/calm/cancellation, EAQI threshold boundaries and evidence gates, contributor counts, dashboard JSON and every embedded SQL query against representative sanitized SQLite tables.
+Focused tests are in `tests/test_viz003.py` and `tests/test_mcv001.py`. They exercise raw Stat SQL including present/missing observations, every dashboard query, aggregate helpers, timestamp hypothesis aggregation and DST gap detection.
 
 Host-side runtime appearance and Grafana API rendering are **NOT ASSESSED**. Production deployment and live data validation are **NOT ASSESSED** pending owner authorization.
